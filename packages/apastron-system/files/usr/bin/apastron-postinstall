@@ -22,7 +22,7 @@ rm -f  /etc/sddm.conf.d/00-live-autologin.conf \
        /etc/systemd/system/apastron-live-setup.service \
        /etc/sudoers.d/liveuser /etc/pacman.conf.pacnew \
        /etc/systemd/system/getty@tty1.service.d/autologin.conf
-rm -rf /etc/systemd/system/etc-pacman.d-gnupg.mount /usr/lib/apastron/live
+rm -rf /etc/systemd/system/etc-pacman.d-gnupg.mount /usr/lib/apastron/live /usr/share/apastron/calamares-config
 
 # 2. Kernel images onto the ESP + standard mkinitcpio presets ----------------------
 # /boot is the freshly formatted ESP; each kernel package keeps its image in
