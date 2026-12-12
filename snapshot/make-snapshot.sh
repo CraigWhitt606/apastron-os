@@ -60,14 +60,14 @@ if [[ "$SIGNED" == signed ]]; then
         gpg --batch --yes --local-user "$GPG_KEY_ID" --detach-sign "$p"
     done
 fi
-repo-add -q "$WORK/local-repo/local.db.tar.gz" "$WORK"/local-repo/*.pkg.tar.zst
+repo-add -q "$WORK/local-repo/ownbuild.db.tar.gz" "$WORK"/local-repo/*.pkg.tar.zst
 
 # --- 3. Resolve every package set against live CachyOS + pinned Arch -------
 cat > "$WORK/resolve.conf" <<EOF
 [options]
 Architecture = x86_64
 SigLevel = Never
-[local]
+[ownbuild]
 Server = file://$WORK/local-repo
 [cachyos]
 Server = $CACHYOS_MIRROR
