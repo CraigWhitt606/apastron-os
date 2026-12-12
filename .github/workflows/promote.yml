@@ -1,0 +1,42 @@
+# Promote a tested snapshot to the 'stable' channel. Run manually after the
+# snapshot has passed testing on real hardware (see TESTING.md).
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_id:
+        description: "Snapshot id to promote (YYYYMMDD)"
+        required: true
+      confirm:
+        description: "Type 'tested' to confirm hardware testing passed"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check confirmation
+        run: |
+          [ "${{ inputs.confirm }}" = "tested" ] || { echo "::error::type 'tested' to confirm"; exit 1; }
+      - name: Promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.snapshot_id }}
+        run: |
+          set -e
+          mkdir -p ch snap
+          gh release download "snapshot-$ID" --repo "$GITHUB_REPOSITORY" -p manifest.json -D snap
+          gh release download channels --repo "$GITHUB_REPOSITORY" -p stable.json -D ch 2>/dev/null || true
+          bash snapshot/write-channel.sh stable snap/manifest.json "$GITHUB_REPOSITORY" ch/stable.json
+          gh release upload channels ch/stable.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "snapshot-$ID" --repo "$GITHUB_REPOSITORY" \
+            --prerelease=false --latest --title "Snapshot $ID (stable)"
