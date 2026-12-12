@@ -1,0 +1,6 @@
+# Installed by apastron-postinstall onto the target disk, not into the live ISO.
+# These tools need a real EFI partition: inside the ISO builder they fail and
+# stop the live system's initramfs from being built. The ISO carries them as
+# package files in /opt/apastron/offline.
+limine-mkinitcpio-hook
+limine-snapper-sync

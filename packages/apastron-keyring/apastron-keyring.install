@@ -2,7 +2,9 @@ post_upgrade() {
     if [[ -f usr/share/pacman/keyrings/apastron.gpg ]] && usr/bin/pacman-key -l >/dev/null 2>&1; then
         usr/bin/pacman-key --populate apastron
     fi
+    return 0
 }
 post_install() {
-    [[ -d etc/pacman.d/gnupg ]] && post_upgrade
+    if [[ -d etc/pacman.d/gnupg ]]; then post_upgrade; fi
+    return 0
 }

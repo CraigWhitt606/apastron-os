@@ -23,7 +23,7 @@ jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check confirmation
         run: |
           [ "${{ inputs.confirm }}" = "tested" ] || { echo "::error::type 'tested' to confirm"; exit 1; }

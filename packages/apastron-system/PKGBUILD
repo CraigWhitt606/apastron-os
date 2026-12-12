@@ -9,7 +9,8 @@ arch=('any')
 license=('GPL-3.0-or-later')
 depends=(
     'bash' 'curl' 'jq' 'pciutils' 'efibootmgr' 'btrfs-progs'
-    'snapper' 'snap-pac' 'limine' 'limine-mkinitcpio-hook' 'limine-snapper-sync' 'inotify-tools'
+    'snapper' 'snap-pac' 'limine' 'inotify-tools'
+    # limine-mkinitcpio-hook + limine-snapper-sync: installed by apastron-postinstall
     'pacman-contrib' 'apastron-keyring'
 )
 backup=('etc/apastron/apastron.conf')

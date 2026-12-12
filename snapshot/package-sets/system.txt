@@ -35,8 +35,6 @@ cachyos-settings
 
 ## Boot + rollback (safeguard 4)
 limine
-limine-mkinitcpio-hook
-limine-snapper-sync
 snapper
 snap-pac
 inotify-tools

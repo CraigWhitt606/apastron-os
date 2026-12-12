@@ -22,7 +22,7 @@ rm -f  /etc/sddm.conf.d/00-live-autologin.conf \
        /etc/systemd/system/apastron-live-setup.service \
        /etc/sudoers.d/liveuser /etc/pacman.conf.pacnew \
        /etc/systemd/system/getty@tty1.service.d/autologin.conf
-rm -rf /etc/systemd/system/etc-pacman.d-gnupg.mount /usr/lib/apastron/live
+rm -rf /etc/systemd/system/etc-pacman.d-gnupg.mount /usr/lib/apastron/live /usr/share/apastron/calamares-config
 
 # 2. Kernel images onto the ESP + standard mkinitcpio presets ----------------------
 # /boot is the freshly formatted ESP; each kernel package keeps its image in
@@ -71,6 +71,13 @@ ESP_PATH="/boot"
 KERNEL_CMDLINE[default]="$(cat /etc/kernel/cmdline)"
 MAX_SNAPSHOT_ENTRIES=8
 EOF
+# Limine helpers ship on the ISO as package files (they can't live in the live
+# system itself). Installing them now runs their hooks against the real ESP.
+if compgen -G "/opt/apastron/offline/*.pkg.tar.zst" >/dev/null; then
+    pacman -U --noconfirm --needed /opt/apastron/offline/*.pkg.tar.zst \
+        || log "could not install Limine helpers (fallback config will be used)"
+    rm -rf /opt/apastron/offline
+fi
 mkdir -p /boot/EFI/limine /boot/EFI/BOOT
 cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
 # Fallback path, for firmware that forgets custom boot entries.

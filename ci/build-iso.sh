@@ -54,6 +54,10 @@ rm -rf "$AR/etc/systemd/network" "$AR/etc/systemd/system/systemd-networkd-wait-o
        "$AR/etc/xdg/reflector" "$AR/etc/systemd/system/cloud-init.target.wants" \
        "$AR/etc/systemd/system/systemd-networkd.socket.d" "$AR/etc/motd"
 cp -a "$REPO_ROOT/archiso/." "$PROFILE/"
+# The installer package owns files in /etc/calamares, so ship our config elsewhere;
+# the live session copies it into place at boot (after packages are installed).
+mkdir -p "$AR/usr/share/$DISTRO_ID"
+mv "$AR/etc/calamares" "$AR/usr/share/$DISTRO_ID/calamares-config"
 sed -i "s/@SNAPSHOT_ID@/$SNAPSHOT_ID/g" "$PROFILE/profiledef.sh"
 
 # Packages: everything installed systems get, plus live-only tools.
@@ -67,6 +71,21 @@ write_mirrorlists "$AR/etc/pacman.d" "$REPO_URL" "$ARCH_DATE"
 write_pacman_conf "$AR/etc/pacman.conf" /etc/pacman.d "$SIGNED"
 mkdir -p "$AR/var/lib/$DISTRO_ID"
 echo "$SNAPSHOT_ID" > "$AR/var/lib/$DISTRO_ID/current-snapshot"
+
+# Packages installed only onto the target disk (see postinstall.txt): store them,
+# plus any dependencies the live system doesn't already have, as files on the ISO.
+log "Adding offline packages for the installer"
+OFF="$AR/opt/$DISTRO_ID/offline"; mkdir -p "$OFF" "$WORK/off-db"
+OPAC=(pacman --config "$PROFILE/pacman.conf" --dbpath "$WORK/off-db" --noconfirm)
+"${OPAC[@]}" -Sy >/dev/null
+mapfile -t iso_pkgs  < <(read_sets system.txt live.txt)
+mapfile -t post_pkgs < <(read_sets postinstall.txt)
+"${OPAC[@]}" -Sp --print-format '%n' "${iso_pkgs[@]}" | sort -u > "$WORK/iso-closure.txt"
+"${OPAC[@]}" -Sp --print-format '%n' "${iso_pkgs[@]}" "${post_pkgs[@]}" | sort -u > "$WORK/full-closure.txt"
+mapfile -t extra < <(comm -13 "$WORK/iso-closure.txt" "$WORK/full-closure.txt")
+(( ${#extra[@]} )) || die "postinstall packages resolved to nothing"
+"${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
+log "  ${#extra[@]} offline package(s): ${extra[*]}"
 
 # Live services
 wants="$AR/etc/systemd/system/multi-user.target.wants"; mkdir -p "$wants"

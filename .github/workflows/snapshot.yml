@@ -32,7 +32,7 @@ jobs:
       - name: Install build tools
         run: |
           pacman -Syu --noconfirm --needed base-devel git github-cli jq curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Snapshot id
         id: id
         run: |
@@ -61,6 +61,16 @@ jobs:
           ID: ${{ steps.id.outputs.snapshot_id }}
         run: |
           tag="snapshot-$ID"
+          # A second run on the same day replaces that day's testing release.
+          # A release already promoted to stable is never replaced.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = "true" ]; then
+              echo "Replacing earlier testing release $tag"
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            else
+              echo "::error::$tag is already promoted to stable; run again with a different snapshot id"; exit 1
+            fi
+          fi
           notes="$(jq -r '"Kernels: \(.kernels | to_entries | map("\(.key) \(.value)") | join(", "))\nNvidia: open \(.nvidia.open), 580xx \(.nvidia["580xx"])\nArch archive date: \(.arch_date)"' out/manifest.json)"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease \
             --title "Snapshot $ID (testing)" --notes "$notes" out/repo/*
@@ -83,7 +93,7 @@ jobs:
     needs: snapshot
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # mkarchiso needs ~15 GB for a Plasma ISO; the runner image ships with
       # less free space, so remove preinstalled SDKs we don't use.
       - name: Free disk space
