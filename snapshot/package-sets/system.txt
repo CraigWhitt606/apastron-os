@@ -1,0 +1,114 @@
+# Installed on every system (and present in the live ISO).
+# One package per line. Lines starting with # are ignored.
+# Every package here is resolved and frozen into each snapshot.
+
+## Base
+base
+base-devel
+linux-firmware
+amd-ucode
+intel-ucode
+btrfs-progs
+dosfstools
+e2fsprogs
+efibootmgr
+sudo
+nano
+vim
+man-db
+pacman-contrib
+git
+curl
+jq
+pciutils
+usbutils
+fwupd
+zram-generator
+
+## Kernels: main + LTS fallback, both prebuilt by CachyOS (safeguards 2 + 3)
+linux-cachyos
+linux-cachyos-headers
+linux-cachyos-lts
+linux-cachyos-lts-headers
+cachyos-keyring
+cachyos-settings
+
+## Boot + rollback (safeguard 4)
+limine
+limine-mkinitcpio-hook
+limine-snapper-sync
+snapper
+snap-pac
+inotify-tools
+
+## Graphics: AMD + Intel (Nvidia comes from nvidia-*.txt after detection)
+mesa
+lib32-mesa
+vulkan-radeon
+lib32-vulkan-radeon
+vulkan-intel
+lib32-vulkan-intel
+vulkan-icd-loader
+lib32-vulkan-icd-loader
+vulkan-tools
+intel-media-driver
+libva-utils
+mesa-utils
+
+## Audio / network / bluetooth
+pipewire
+pipewire-alsa
+pipewire-pulse
+pipewire-jack
+lib32-pipewire
+wireplumber
+networkmanager
+bluez
+bluez-utils
+
+## KDE Plasma (lean: plasma-desktop + chosen apps, no Discover)
+plasma-desktop
+plasma-nm
+plasma-pa
+plasma-systemmonitor
+plasma-firewall
+powerdevil
+bluedevil
+kscreen
+kde-gtk-config
+breeze-gtk
+xdg-desktop-portal-kde
+kwalletmanager
+sddm
+sddm-kcm
+konsole
+dolphin
+ark
+spectacle
+kate
+gwenview
+okular
+partitionmanager
+firefox
+noto-fonts
+noto-fonts-emoji
+ttf-liberation
+xorg-xwayland
+
+## Gaming
+steam
+lutris
+heroic-games-launcher
+protonplus
+gamescope
+mangohud
+lib32-mangohud
+gamemode
+lib32-gamemode
+wine
+winetricks
+
+## Our own packages (built from packages/ in this repo)
+apastron-keyring
+apastron-system
+apastron-kde-settings

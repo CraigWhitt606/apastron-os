@@ -1,0 +1,18 @@
+# Maintainer: ApastronOS team
+# Our repo signing key. make-snapshot.sh drops apastron.gpg and
+# apastron-trusted here when the build is signed; unsigned dev builds
+# produce an empty keyring package.
+pkgname=apastron-keyring
+pkgver=${APASTRON_PKGVER:-0}
+pkgrel=1
+pkgdesc="ApastronOS PGP keyring"
+arch=('any')
+license=('GPL-3.0-or-later')
+install=$pkgname.install
+
+package() {
+    if [[ -s "$startdir/apastron.gpg" ]]; then
+        install -Dm644 "$startdir/apastron.gpg"     "$pkgdir/usr/share/pacman/keyrings/apastron.gpg"
+        install -Dm644 "$startdir/apastron-trusted" "$pkgdir/usr/share/pacman/keyrings/apastron-trusted"
+    fi
+}

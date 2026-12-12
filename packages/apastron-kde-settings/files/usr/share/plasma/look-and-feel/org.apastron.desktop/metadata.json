@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "org.apastron.desktop",
+        "Name": "ApastronOS",
+        "Description": "ApastronOS default look and layout",
+        "Authors": [{ "Name": "ApastronOS team" }],
+        "License": "GPL-3.0-or-later",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "X-Plasma-APIVersion": "2"
+}

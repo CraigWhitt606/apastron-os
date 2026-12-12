@@ -1,0 +1,8 @@
+post_upgrade() {
+    if [[ -f usr/share/pacman/keyrings/apastron.gpg ]] && usr/bin/pacman-key -l >/dev/null 2>&1; then
+        usr/bin/pacman-key --populate apastron
+    fi
+}
+post_install() {
+    [[ -d etc/pacman.d/gnupg ]] && post_upgrade
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=ApastronOS GPU detection (installs drivers after a GPU change or a deferred install)
+# No network-online dependency: that would delay every boot. The script waits
+# for the network itself, only when it actually needs to install packages.
+After=NetworkManager.service
+Before=display-manager.service
+ConditionPathExists=!/run/archiso
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apastron-hwdetect --if-changed
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target

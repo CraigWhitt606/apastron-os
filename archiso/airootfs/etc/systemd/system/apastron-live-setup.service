@@ -1,0 +1,11 @@
+[Unit]
+Description=ApastronOS live session setup
+Before=display-manager.service
+ConditionPathExists=/run/archiso
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/apastron/live/live-setup
+
+[Install]
+WantedBy=multi-user.target

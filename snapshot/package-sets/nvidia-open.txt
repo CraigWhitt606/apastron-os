@@ -1,0 +1,10 @@
+# RTX 20/30/40/50 and GTX 16-series (Turing and newer): current branch, open modules.
+# Prebuilt modules for BOTH kernels, pinned by CachyOS to exact kernel versions.
+linux-cachyos-nvidia-open
+linux-cachyos-lts-nvidia-open
+nvidia-utils
+lib32-nvidia-utils
+nvidia-settings
+opencl-nvidia
+lib32-opencl-nvidia
+libva-nvidia-driver

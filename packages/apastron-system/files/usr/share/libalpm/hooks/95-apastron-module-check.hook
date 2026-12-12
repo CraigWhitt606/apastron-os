@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = linux*
+Target = *nvidia*
+
+[Action]
+Description = Checking every kernel has a matching Nvidia module...
+When = PostTransaction
+Exec = /usr/lib/apastron/module-check

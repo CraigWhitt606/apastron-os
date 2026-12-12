@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Live session only: passwordless 'liveuser' with sudo, and an installer icon.
+set -e
+if ! id liveuser &>/dev/null; then
+    useradd -m -G wheel,video,audio,network -s /bin/bash liveuser
+    passwd -d liveuser
+fi
+echo 'liveuser ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/liveuser
+chmod 440 /etc/sudoers.d/liveuser
+
+desk=/home/liveuser/Desktop
+mkdir -p "$desk"
+cat > "$desk/install-apastron.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Install ApastronOS
+Exec=sudo -E calamares
+Icon=calamares
+Terminal=false
+DESK
+chmod +x "$desk/install-apastron.desktop"
+chown -R liveuser: /home/liveuser

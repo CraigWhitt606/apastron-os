@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# apastron-setup-snapper: Btrfs snapshots you can boot into (safeguard 4).
+#
+# - snapper 'root' config: snapshots of / only (/home is its own subvolume and
+#   is left alone, so rolling back the OS never touches your files or saves)
+# - snap-pac takes a pre/post snapshot around every pacman transaction
+# - limine-snapper-sync adds snapshots to the Limine boot menu
+# - timeline snapshots off; keep the last 10 pacman snapshots + 5 important ones
+# Safe to run more than once.
+
+set -euo pipefail
+SNAPPER=(snapper --no-dbus)
+
+[[ "$(findmnt -no FSTYPE /)" == btrfs ]] || { echo "root is not btrfs; skipping snapper setup"; exit 0; }
+
+if [[ ! -f /etc/snapper/configs/root ]]; then
+    "${SNAPPER[@]}" -c root create-config /
+fi
+"${SNAPPER[@]}" -c root set-config \
+    "TIMELINE_CREATE=no" \
+    "NUMBER_CLEANUP=yes" "NUMBER_LIMIT=10" "NUMBER_LIMIT_IMPORTANT=5" \
+    "ALLOW_GROUPS=wheel" "SYNC_ACL=yes"
+
+# Users in the wheel group can browse snapshots without sudo.
+chmod 750 /.snapshots
+chown :wheel /.snapshots
+
+if ! "${SNAPPER[@]}" -c root list --columns description 2>/dev/null | grep -q 'Fresh install'; then
+    "${SNAPPER[@]}" -c root create --userdata important=yes -d "Fresh install"
+fi
+
+systemctl enable snapper-cleanup.timer
+# The unit name has differed between limine-snapper-sync versions: enable whichever exists.
+for unit in limine-snapper-sync.service limine-snapper-watcher.service; do
+    if systemctl list-unit-files "$unit" >/dev/null 2>&1 && systemctl cat "$unit" >/dev/null 2>&1; then
+        systemctl enable "$unit"
+    fi
+done
+echo "snapper configured"

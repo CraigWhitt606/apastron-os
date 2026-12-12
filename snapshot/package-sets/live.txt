@@ -1,0 +1,8 @@
+# Only on the live ISO; removed from the installed system by apastron-postinstall.
+mkinitcpio-archiso
+syslinux
+memtest86+
+memtest86+-efi
+edk2-shell
+cachyos-calamares-next
+gparted

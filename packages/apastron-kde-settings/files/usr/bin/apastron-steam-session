@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Console-style Steam session under Gamescope, chosen from the login screen.
+# Per-user tweaks: put extra gamescope flags in ~/.config/apastron/gamescope-args
+# (e.g. "-W 2560 -H 1440 -r 165 --hdr-enabled").
+
+export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
+export STEAM_GAMESCOPE_VRR_SUPPORTED=1
+export STEAM_MULTIPLE_XWAYLANDS=1
+
+args=(-e -f --adaptive-sync --mangoapp)
+user_args="${XDG_CONFIG_HOME:-$HOME/.config}/apastron/gamescope-args"
+if [[ -r "$user_args" ]]; then
+    read -ra extra < "$user_args"
+    args+=("${extra[@]}")
+fi
+
+exec gamescope "${args[@]}" -- steam -gamepadui -steamos3

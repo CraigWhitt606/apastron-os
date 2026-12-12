@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+# apastron-hwdetect: detect GPUs and install/configure the matching driver stack.
+#
+#   apastron-hwdetect                 print what was detected (no changes)
+#   apastron-hwdetect --install       detect, install drivers, write configs
+#   apastron-hwdetect --if-changed    like --install, but only if the GPUs changed
+#                                     since last run (used by the boot service)
+#   --lspci-file FILE                 read 'lspci -Dnnk' output from FILE (testing)
+#   --root DIR                        write config under DIR (testing)
+#
+# Nvidia rule (by PCI device ID, which Nvidia assigns roughly chronologically):
+#   0x1e00 and up   Turing+ (RTX 20+, GTX 16)        -> current branch, open modules
+#   0x1340-0x1dff   Maxwell / Pascal / Volta         -> 580 legacy branch
+#   below 0x1340    Kepler and older                 -> unsupported, nouveau
+# Exceptions go in /etc/apastron/nvidia-overrides as lines "10de:XXXX open|580xx|none".
+# Mixed generations get 580xx, which supports both.
+
+set -euo pipefail
+
+ROOT=""
+MODE="show"
+LSPCI_FILE=""
+SETS_DIR="/usr/share/apastron/package-sets"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --install)     MODE="install" ;;
+        --if-changed)  MODE="if-changed" ;;
+        --lspci-file)  LSPCI_FILE="$2"; shift ;;
+        --root)        ROOT="$2"; shift ;;
+        -h|--help)     sed -n '2,20p' "$0"; exit 0 ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+PROFILE="$ROOT/etc/apastron/gpu-profile"
+OVERRIDES="$ROOT/etc/apastron/nvidia-overrides"
+log() { echo "apastron-hwdetect: $*" >&2; }
+
+# ---------------------------------------------------------------- detection
+lspci_out() {
+    if [[ -n "$LSPCI_FILE" ]]; then cat "$LSPCI_FILE"; else lspci -Dnnk; fi
+}
+
+nvidia_branch_for() { # device-id (hex, no 0x)
+    local dev="${1,,}" o
+    if [[ -f "$OVERRIDES" ]]; then
+        o="$(awk -v id="10de:$dev" 'tolower($1)==id {print $2; exit}' "$OVERRIDES")"
+        [[ -n "$o" ]] && { echo "$o"; return; }
+    fi
+    local n=$((16#$dev))
+    if   (( n >= 0x1e00 )); then echo open
+    elif (( n >= 0x1340 )); then echo 580xx
+    else echo unsupported
+    fi
+}
+
+declare -a GPU_SLOTS=() GPU_VENDORS=()
+NV_BRANCH="none"; NV_SLOTS=""; HAS_AMD=0; AMD_LEGACY=0; HAS_INTEL=0
+
+# 'lspci -Dnnk' prints one record per device, e.g.
+#   0000:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GP104 [GeForce GTX 1080] [10de:1b80] (rev a1)
+#   	Kernel driver in use: nvidia
+# Display controllers are PCI class 03xx.
+gpu_re='^([0-9a-fA-F]{4}:[0-9a-fA-F:.]+) [^[]*\[(03[0-9a-fA-F]{2})\]:.*\[([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\]'
+current_slot=""; current_vendor=""
+while IFS= read -r line; do
+    if [[ "$line" =~ $gpu_re ]]; then
+        current_slot="${BASH_REMATCH[1]}"
+        vendor="${BASH_REMATCH[3],,}"; device="${BASH_REMATCH[4],,}"
+        current_vendor="$vendor"
+        GPU_SLOTS+=("$current_slot"); GPU_VENDORS+=("$vendor")
+        case "$vendor" in
+            10de)
+                b="$(nvidia_branch_for "$device")"
+                NV_SLOTS+="${NV_SLOTS:+ }$current_slot"
+                # Combine: 580xx wins over open (it supports both); unsupported only if alone.
+                case "$NV_BRANCH:$b" in
+                    none:*)            NV_BRANCH="$b" ;;
+                    *:580xx|580xx:*)   NV_BRANCH="580xx" ;;
+                    unsupported:open)  NV_BRANCH="open" ;;
+                esac ;;
+            1002) HAS_AMD=1 ;;
+            8086) HAS_INTEL=1 ;;
+        esac
+    elif [[ "$line" =~ ^[0-9a-fA-F]{4}: ]]; then
+        current_slot=""; current_vendor=""   # a non-GPU device
+    elif [[ -n "$current_slot" && "$current_vendor" == 1002 \
+            && "$line" =~ Kernel\ driver\ in\ use:\ radeon ]]; then
+        AMD_LEGACY=1   # old GCN card bound to the radeon driver: switch it to amdgpu
+    fi
+done < <(lspci_out)
+
+# Primary GPU: only matters with 2+ GPUs (e.g. CPU graphics left enabled).
+# Prefer Nvidia, then the firmware's boot VGA device, then the first GPU.
+PRIMARY_SLOT=""
+if (( ${#GPU_SLOTS[@]} > 1 )); then
+    if [[ -n "$NV_SLOTS" ]]; then
+        PRIMARY_SLOT="${NV_SLOTS%% *}"
+    else
+        for s in "${GPU_SLOTS[@]}"; do
+            if [[ "$(cat "/sys/bus/pci/devices/$s/boot_vga" 2>/dev/null)" == 1 ]]; then
+                PRIMARY_SLOT="$s"; break
+            fi
+        done
+        PRIMARY_SLOT="${PRIMARY_SLOT:-${GPU_SLOTS[0]}}"
+    fi
+fi
+
+FINGERPRINT="$(printf '%s ' "${GPU_SLOTS[@]}" "${GPU_VENDORS[@]}" "$NV_BRANCH" | sha1sum | cut -c1-12)"
+
+show() {
+    cat <<EOF
+GPUs found:      ${#GPU_SLOTS[@]} (${GPU_SLOTS[*]:-none})
+Nvidia branch:   $NV_BRANCH${NV_SLOTS:+ ($NV_SLOTS)}
+AMD:             $HAS_AMD (legacy radeon-bound: $AMD_LEGACY)
+Intel:           $HAS_INTEL
+Primary GPU:     ${PRIMARY_SLOT:-n/a (single GPU)}
+EOF
+}
+
+if [[ "$MODE" == show ]]; then show; exit 0; fi
+
+if [[ "$MODE" == if-changed && -f "$PROFILE" ]]; then
+    # shellcheck disable=SC1090
+    prev="$(. "$PROFILE"; echo "${FINGERPRINT:-}:${NVIDIA_STATUS:-}")"
+    if [[ "$prev" == "$FINGERPRINT:ok" ]]; then exit 0; fi
+    log "GPU change or pending install detected; reconfiguring"
+fi
+[[ $EUID -eq 0 || -n "$ROOT" ]] || { log "must run as root"; exit 1; }
+show >&2
+
+# ------------------------------------------------------------- configuration
+mkdir -p "$ROOT/etc/apastron" "$ROOT/etc/modprobe.d" "$ROOT/etc/mkinitcpio.conf.d" \
+         "$ROOT/etc/udev/rules.d" "$ROOT/etc/environment.d"
+
+read_set() { sed -e 's/#.*//' -e 's/[[:space:]]//g' "$SETS_DIR/$1" | grep -v '^$'; }
+
+NVIDIA_STATUS="ok"
+install_nvidia() { # branch
+    local want="$1" other
+    [[ "$want" == open ]] && other=580xx || other=open
+    if [[ -n "$ROOT" ]]; then log "(test mode: skipping package install)"; return 0; fi
+    mapfile -t want_pkgs < <(read_set "nvidia-$want.txt")
+    mapfile -t other_pkgs < <(read_set "nvidia-$other.txt" | grep -vxF -f <(read_set "nvidia-$want.txt"))
+    mapfile -t remove < <(pacman -Qq "${other_pkgs[@]}" 2>/dev/null || true)
+    export APASTRON_ALLOW_DRIVER_SWITCH=1   # tells the guard hook this switch is intended
+    command -v nm-online >/dev/null && nm-online -q -t 60 || true
+    if ! timeout 60 pacman -Sy --noconfirm >/dev/null 2>&1; then
+        log "no network: Nvidia install deferred to next boot (using nouveau for now)"
+        NVIDIA_STATUS="pending"; return 1
+    fi
+    if (( ${#remove[@]} )); then
+        log "removing other driver branch: ${remove[*]}"
+        pacman -Rdd --noconfirm "${remove[@]}"
+    fi
+    if ! pacman -S --needed --noconfirm "${want_pkgs[@]}"; then
+        log "Nvidia package install failed; will retry next boot"
+        NVIDIA_STATUS="pending"; return 1
+    fi
+}
+
+NEED_INITRAMFS=0
+case "$NV_BRANCH" in
+    open|580xx)
+        install_nvidia "$NV_BRANCH" || true
+        if [[ "$NVIDIA_STATUS" == ok ]]; then
+            cat > "$ROOT/etc/modprobe.d/apastron-nvidia.conf" <<'EOF'
+# Written by apastron-hwdetect
+blacklist nouveau
+options nvidia_drm modeset=1 fbdev=1
+# Keep VRAM contents across suspend (needs nvidia-suspend/resume services).
+options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp
+EOF
+            cat > "$ROOT/etc/mkinitcpio.conf.d/apastron-nvidia.conf" <<'EOF'
+# Written by apastron-hwdetect: early KMS for Nvidia, and keep nouveau out
+# of the initramfs by dropping the generic 'kms' hook.
+MODULES+=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
+_hooks=()
+for _h in "${HOOKS[@]}"; do [[ "$_h" == kms ]] || _hooks+=("$_h"); done
+HOOKS=("${_hooks[@]}"); unset _h _hooks
+EOF
+            if [[ -z "$ROOT" ]]; then
+                systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service 2>/dev/null || true
+            fi
+            NEED_INITRAMFS=1
+        fi ;;
+    *)
+        # No usable Nvidia GPU (none, or Kepler and older): make sure stale config is gone.
+        if [[ -f "$ROOT/etc/modprobe.d/apastron-nvidia.conf" ]]; then
+            rm -f "$ROOT/etc/modprobe.d/apastron-nvidia.conf" "$ROOT/etc/mkinitcpio.conf.d/apastron-nvidia.conf"
+            NEED_INITRAMFS=1
+        fi
+        [[ "$NV_BRANCH" == unsupported ]] && log "Nvidia GPU is Kepler or older: no supported proprietary driver; using nouveau"
+        ;;
+esac
+
+if (( AMD_LEGACY )); then
+    cat > "$ROOT/etc/modprobe.d/apastron-amdgpu-legacy.conf" <<'EOF'
+# Written by apastron-hwdetect: use amdgpu (with Vulkan) instead of radeon on GCN 1/2.
+options amdgpu si_support=1 cik_support=1
+options radeon si_support=0 cik_support=0
+EOF
+    NEED_INITRAMFS=1
+fi
+
+# Multi-GPU: make KWin use the primary GPU first. by-path names contain ':',
+# which KWIN_DRM_DEVICES uses as a separator, so we create our own symlink.
+if [[ -n "$PRIMARY_SLOT" ]]; then
+    cat > "$ROOT/etc/udev/rules.d/90-apastron-primary-gpu.rules" <<EOF
+# Written by apastron-hwdetect
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", KERNELS=="$PRIMARY_SLOT", SYMLINK+="dri/apastron-primary"
+EOF
+    echo "KWIN_DRM_DEVICES=/dev/dri/apastron-primary" > "$ROOT/etc/environment.d/90-apastron-kwin.conf"
+else
+    rm -f "$ROOT/etc/udev/rules.d/90-apastron-primary-gpu.rules" "$ROOT/etc/environment.d/90-apastron-kwin.conf"
+fi
+
+cat > "$PROFILE" <<EOF
+# Written by apastron-hwdetect on $(date -u +%FT%TZ). Read by pacman guard hooks.
+NVIDIA_BRANCH=$NV_BRANCH
+NVIDIA_STATUS=$NVIDIA_STATUS
+NVIDIA_SLOTS="$NV_SLOTS"
+HAS_AMD=$HAS_AMD
+AMD_LEGACY=$AMD_LEGACY
+HAS_INTEL=$HAS_INTEL
+PRIMARY_SLOT=$PRIMARY_SLOT
+FINGERPRINT=$FINGERPRINT
+EOF
+
+if (( NEED_INITRAMFS )) && [[ -z "$ROOT" ]]; then
+    log "regenerating initramfs"
+    if command -v limine-mkinitcpio >/dev/null; then limine-mkinitcpio; else mkinitcpio -P; fi
+    if [[ "$MODE" == if-changed ]]; then
+        log "driver configuration changed: reboot to apply"
+        touch /run/apastron-reboot-required
+    fi
+fi
+log "done (Nvidia: $NV_BRANCH, status: $NVIDIA_STATUS)"

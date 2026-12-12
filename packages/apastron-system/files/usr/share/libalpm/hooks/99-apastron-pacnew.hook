@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Looking for config files that need merging...
+When = PostTransaction
+Exec = /usr/lib/apastron/pacnew-check

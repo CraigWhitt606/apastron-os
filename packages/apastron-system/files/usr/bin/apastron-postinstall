@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# apastron-postinstall: turn the copied live system into an installed system.
+# Run by the installer (Calamares shellprocess) inside the target chroot, after
+# the live image has been copied to disk and users have been created.
+# Requires UEFI; the ESP is mounted at /boot (kernels + Limine live there).
+
+set -uo pipefail
+. /etc/apastron/apastron.conf    # DISTRO_NAME, KERNELS
+log()  { echo "apastron-postinstall: $*"; }
+fail() { echo "apastron-postinstall: ERROR: $*" >&2; exit 1; }
+
+[[ -d /sys/firmware/efi ]] || fail "this installer requires UEFI boot"
+
+# 1. Strip live-ISO-only bits ---------------------------------------------------
+log "removing live-only packages and config"
+mapfile -t live_pkgs < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' /usr/share/apastron/package-sets/live.txt | grep -v '^$')
+mapfile -t installed_live < <(pacman -Qq "${live_pkgs[@]}" 2>/dev/null || true)
+(( ${#installed_live[@]} )) && pacman -Rns --noconfirm "${installed_live[@]}" || true
+rm -f  /etc/sddm.conf.d/00-live-autologin.conf \
+       /etc/mkinitcpio.conf.d/archiso.conf \
+       /etc/systemd/system/multi-user.target.wants/apastron-live-setup.service \
+       /etc/systemd/system/apastron-live-setup.service \
+       /etc/sudoers.d/liveuser /etc/pacman.conf.pacnew \
+       /etc/systemd/system/getty@tty1.service.d/autologin.conf
+rm -rf /etc/systemd/system/etc-pacman.d-gnupg.mount /usr/lib/apastron/live
+
+# 2. Kernel images onto the ESP + standard mkinitcpio presets ----------------------
+# /boot is the freshly formatted ESP; each kernel package keeps its image in
+# /usr/lib/modules/<version>/vmlinuz, so copy from there.
+for moddir in /usr/lib/modules/*/; do
+    [[ -f "$moddir/vmlinuz" && -f "$moddir/pkgbase" ]] || continue
+    install -Dm644 "$moddir/vmlinuz" "/boot/vmlinuz-$(cat "$moddir/pkgbase")"
+done
+for uc in amd-ucode intel-ucode; do
+    [[ -f "/boot/$uc.img" ]] || pacman -S --noconfirm "$uc" >/dev/null 2>&1 || log "could not add $uc.img"
+done
+# archiso replaced the presets on the ISO with its own; restore normal ones.
+for k in $KERNELS; do
+    cat > "/etc/mkinitcpio.d/$k.preset" <<EOF
+# mkinitcpio preset file for the '$k' package (written by apastron-postinstall)
+ALL_kver="/boot/vmlinuz-$k"
+PRESETS=('default')
+default_image="/boot/initramfs-$k.img"
+EOF
+done
+
+# 3. Fresh pacman keyring for this machine ----------------------------------------
+log "initialising pacman keyring"
+rm -rf /etc/pacman.d/gnupg
+pacman-key --init
+pacman-key --populate
+
+# 4. Kernel command line ----------------------------------------------------------
+root_uuid="$(findmnt -no UUID /)"
+root_subvol="$(findmnt -no OPTIONS / | tr ',' '\n' | sed -n 's/^subvol=//p')"
+[[ -n "$root_uuid" ]] || fail "could not find root filesystem UUID"
+mkdir -p /etc/kernel
+echo "root=UUID=$root_uuid rw rootflags=subvol=${root_subvol:-/@} quiet loglevel=3 nowatchdog" > /etc/kernel/cmdline
+
+# 5. GPU drivers (online from the frozen snapshot; deferred to first boot if offline)
+log "detecting GPUs"
+apastron-hwdetect --install || log "driver install deferred to first boot"
+systemctl enable apastron-hwdetect.service
+
+# 6. Limine bootloader + initramfs (safeguard 3: both kernels get boot entries) ---
+log "installing Limine"
+cat > /etc/default/limine <<EOF
+# Read by limine-entry-tool / limine-mkinitcpio-hook (written by apastron-postinstall)
+TARGET_OS_NAME="$DISTRO_NAME"
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]="$(cat /etc/kernel/cmdline)"
+MAX_SNAPSHOT_ENTRIES=8
+EOF
+mkdir -p /boot/EFI/limine /boot/EFI/BOOT
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
+# Fallback path, for firmware that forgets custom boot entries.
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+
+esp_src="$(findmnt -no SOURCE /boot)"
+esp_disk="/dev/$(lsblk -no PKNAME "$esp_src" | head -n1)"
+esp_part="$(cat "/sys/class/block/$(basename "$esp_src")/partition")"
+efibootmgr --create --disk "$esp_disk" --part "$esp_part" \
+    --label "$DISTRO_NAME" --loader '\EFI\limine\BOOTX64.EFI' >/dev/null \
+    || log "could not create EFI boot entry (fallback path still works)"
+
+if command -v limine-mkinitcpio >/dev/null; then
+    limine-mkinitcpio          # builds initramfs + writes a Limine entry per kernel
+else
+    mkinitcpio -P
+fi
+command -v limine-update >/dev/null && limine-update
+
+# If the Limine tooling didn't produce a config, write one so the system still boots.
+if [[ ! -s /boot/limine.conf ]]; then
+    log "writing fallback limine.conf"
+    {
+        echo "timeout: 3"
+        for k in $KERNELS; do
+            printf '\n/%s (%s)\n    protocol: linux\n    path: boot():/vmlinuz-%s\n' "$DISTRO_NAME" "$k" "$k"
+            printf '    cmdline: %s\n' "$(cat /etc/kernel/cmdline)"
+            for uc in amd-ucode intel-ucode; do
+                [[ -f /boot/$uc.img ]] && printf '    module_path: boot():/%s.img\n' "$uc"
+            done
+            printf '    module_path: boot():/initramfs-%s.img\n' "$k"
+        done
+    } > /boot/limine.conf
+fi
+
+# 7. Snapshots + rollback (safeguard 4) -------------------------------------------
+log "configuring snapper"
+apastron-setup-snapper || log "snapper setup failed (system will still boot)"
+
+# 8. Services -----------------------------------------------------------------------
+systemctl enable NetworkManager.service bluetooth.service sddm.service fstrim.timer 2>/dev/null || true
+systemctl set-default graphical.target
+
+log "done"

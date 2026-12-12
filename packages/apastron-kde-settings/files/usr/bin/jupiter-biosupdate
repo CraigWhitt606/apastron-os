@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Steam Deck BIOS updater stub: Steam calls it in -steamos3 mode. Nothing to do on a desktop.
+exit 0

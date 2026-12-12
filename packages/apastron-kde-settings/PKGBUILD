@@ -1,0 +1,16 @@
+# Maintainer: ApastronOS team
+# KDE Plasma defaults, Wayland SDDM greeter, Steam Big Picture session.
+pkgname=apastron-kde-settings
+pkgver=${APASTRON_PKGVER:-0}
+pkgrel=1
+pkgdesc="ApastronOS KDE Plasma defaults and Steam session"
+arch=('any')
+license=('GPL-3.0-or-later')
+depends=('plasma-desktop' 'sddm' 'kwin' 'breeze' 'gamescope' 'steam' 'mangohud')
+conflicts=('steamos-session-select')
+backup=('etc/sddm.conf.d/10-apastron.conf')
+
+package() {
+    cp -a "$startdir/files/." "$pkgdir/"
+    chmod 755 "$pkgdir"/usr/bin/*
+}

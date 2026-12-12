@@ -1,0 +1,10 @@
+# GTX 900 / GTX 10-series (Maxwell, Pascal, Volta): 580 legacy branch, proprietary modules.
+# Separate package names, so these systems can never be upgraded onto 590+.
+linux-cachyos-nvidia-580xx
+linux-cachyos-lts-nvidia-580xx
+nvidia-580xx-utils
+lib32-nvidia-580xx-utils
+nvidia-580xx-settings
+opencl-nvidia-580xx
+lib32-opencl-nvidia-580xx
+libva-nvidia-driver

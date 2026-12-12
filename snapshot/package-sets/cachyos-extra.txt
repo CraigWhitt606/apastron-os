@@ -1,0 +1,3 @@
+# Extra CachyOS packages to freeze into each snapshot so users can install them
+# later (not installed by default). Arch packages don't need listing: the whole
+# Arch archive for the snapshot date is available.

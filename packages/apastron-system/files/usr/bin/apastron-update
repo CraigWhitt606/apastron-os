@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# apastron-update: move this system to the newest tested snapshot of its channel.
+#
+#   apastron-update               check for a new snapshot and install it
+#   apastron-update -y            same, without asking
+#   apastron-update --check       only report whether an update is available (exit 10 if yes)
+#   apastron-update --status      show channel, current snapshot, driver profile
+#   apastron-update --channel stable|testing   switch channel (takes effect on next update)
+#
+# Why not plain 'pacman -Syu'? It's safe, just not useful: pacman is pinned to
+# the current snapshot, so -Syu finds nothing new. This tool moves the pin
+# forward only to snapshots that passed CI and testing, takes a Btrfs snapshot
+# first, then runs a full upgrade.
+
+set -euo pipefail
+
+CONF=/etc/apastron/apastron.conf
+STATE=/var/lib/apastron
+# shellcheck source=/dev/null
+. "$CONF"     # GITHUB_REPO, CHANNEL, ARCH_ARCHIVE_URL
+CURRENT_FILE="$STATE/current-snapshot"
+CURRENT="$(cat "$CURRENT_FILE" 2>/dev/null || echo 0)"
+
+msg()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m:: WARNING:\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m:: ERROR:\033[0m %s\n' "$*" >&2; exit 1; }
+
+ASSUME_YES=0; ACTION=update
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -y|--yes)  ASSUME_YES=1 ;;
+        --check)   ACTION=check ;;
+        --status)  ACTION=status ;;
+        --channel) ACTION=channel; NEW_CHANNEL="${2:-}"; shift ;;
+        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        *) die "unknown option: $1" ;;
+    esac
+    shift
+done
+
+fetch_channel() {
+    curl -fsSL --retry 3 --max-time 30 \
+        "https://github.com/$GITHUB_REPO/releases/download/channels/$CHANNEL.json"
+}
+
+case "$ACTION" in
+status)
+    echo "Channel:          $CHANNEL"
+    echo "Current snapshot: $CURRENT"
+    [[ -f /etc/apastron/gpu-profile ]] && grep -E '^(NVIDIA_BRANCH|NVIDIA_STATUS|HAS_AMD|HAS_INTEL)=' /etc/apastron/gpu-profile
+    [[ -f "$STATE/unsafe-reboot" ]] && warn "kernels without an Nvidia module: $(tr '\n' ' ' < "$STATE/unsafe-reboot")"
+    exit 0 ;;
+channel)
+    [[ "$NEW_CHANNEL" == stable || "$NEW_CHANNEL" == testing ]] || die "channel must be stable or testing"
+    [[ $EUID -eq 0 ]] || die "run with sudo"
+    sed -i "s/^CHANNEL=.*/CHANNEL=$NEW_CHANNEL/" "$CONF"
+    msg "Channel set to $NEW_CHANNEL. Run 'sudo apastron-update' to update."
+    exit 0 ;;
+esac
+
+json="$(fetch_channel)" || die "could not reach the update server (offline?)"
+NEW="$(jq -r .snapshot_id <<<"$json")"
+ARCH_DATE="$(jq -r .arch_date <<<"$json")"
+REPO_URL="$(jq -r .repo_url <<<"$json")"
+NOTES="$(jq -r .notes_url <<<"$json")"
+[[ "$NEW" =~ ^[0-9]{8}$ && "$ARCH_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "malformed channel file"
+
+if (( NEW <= CURRENT )); then
+    msg "Up to date (snapshot $CURRENT, channel $CHANNEL)."
+    exit 0
+fi
+if [[ "$ACTION" == check ]]; then
+    msg "Update available: $CURRENT -> $NEW  ($NOTES)"; exit 10
+fi
+
+[[ $EUID -eq 0 ]] || die "run with sudo"
+msg "Update available: snapshot $CURRENT -> $NEW (channel $CHANNEL)"
+msg "Release notes: $NOTES"
+if (( ! ASSUME_YES )); then
+    read -rp ":: Install it now? [Y/n] " ans
+    [[ -z "$ans" || "$ans" =~ ^[Yy] ]] || exit 0
+fi
+
+# Safety snapshot before anything changes (snap-pac adds pre/post ones too).
+if command -v snapper >/dev/null && snapper list-configs 2>/dev/null | grep -q '^root'; then
+    snapper -c root create --userdata important=yes -d "Before apastron-update $CURRENT -> $NEW" \
+        && msg "Btrfs snapshot taken (bootable from the Limine menu if anything goes wrong)."
+fi
+
+# Point pacman at the new snapshot. Keep the old mirrorlists to restore on failure.
+cp /etc/pacman.d/apastron-mirrorlist      "$STATE/mirrorlist.prev"
+cp /etc/pacman.d/apastron-arch-mirrorlist "$STATE/arch-mirrorlist.prev"
+restore() {
+    warn "update failed: restoring previous snapshot pin ($CURRENT)"
+    cp "$STATE/mirrorlist.prev"      /etc/pacman.d/apastron-mirrorlist
+    cp "$STATE/arch-mirrorlist.prev" /etc/pacman.d/apastron-arch-mirrorlist
+}
+printf '# Managed by apastron-update. Do not edit.\nServer = %s\n' "$REPO_URL" \
+    > /etc/pacman.d/apastron-mirrorlist
+printf '# Managed by apastron-update. Do not edit.\nServer = %s/%s/$repo/os/$arch\n' \
+    "$ARCH_ARCHIVE_URL" "${ARCH_DATE//-//}" > /etc/pacman.d/apastron-arch-mirrorlist
+
+# Keyrings first, so packages signed with new keys verify.
+pacman -Sy --needed --noconfirm archlinux-keyring cachyos-keyring apastron-keyring || { restore; exit 1; }
+
+pac_args=(-Su)
+(( ASSUME_YES )) && pac_args+=(--noconfirm)
+if ! pacman "${pac_args[@]}"; then
+    restore; die "pacman failed. Nothing was changed by this tool beyond the pin, which is restored."
+fi
+
+echo "$NEW" > "$CURRENT_FILE"
+msg "Now on snapshot $NEW."
+
+if [[ -s "$STATE/unsafe-reboot" ]]; then
+    warn "these kernels have no Nvidia module: $(tr '\n' ' ' < "$STATE/unsafe-reboot")"
+    warn "choose a different kernel in the Limine boot menu until this is fixed."
+fi
+mapfile -t pacnew < <(find /etc -name '*.pacnew' 2>/dev/null)
+(( ${#pacnew[@]} )) && warn "${#pacnew[@]} config file(s) need merging: run 'sudo pacdiff'"
+if [[ ! -d "/usr/lib/modules/$(uname -r)" ]]; then
+    msg "The running kernel was updated: reboot to finish."
+else
+    msg "Reboot recommended to load the updated drivers and desktop."
+fi

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Steam Big Picture
+Comment=Console-style Steam session (Gamescope). Exit from Steam's power menu to return here.
+Exec=/usr/bin/apastron-steam-session
+Type=Application
+DesktopNames=gamescope

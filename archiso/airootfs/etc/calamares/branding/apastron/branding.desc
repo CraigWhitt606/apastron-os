@@ -1,0 +1,34 @@
+---
+componentName: apastron
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1024px,680px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "ApastronOS"
+    shortProductName:    "ApastronOS"
+    version:             "rolling"
+    shortVersion:        "rolling"
+    versionedName:       "ApastronOS"
+    shortVersionedName:  "ApastronOS"
+    bootloaderEntryName: "ApastronOS"
+    productUrl:          ""
+    supportUrl:          ""
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+style:
+    SidebarBackground:        "#1b1e24"
+    SidebarText:              "#e6e6e6"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#3daee9"

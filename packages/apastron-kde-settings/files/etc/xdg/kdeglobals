@@ -1,0 +1,7 @@
+# ApastronOS system-wide KDE defaults (users' own settings override these)
+[General]
+ColorScheme=BreezeDark
+
+[KDE]
+LookAndFeelPackage=org.apastron.desktop
+widgetStyle=Breeze

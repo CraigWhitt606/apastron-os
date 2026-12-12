@@ -1,0 +1,4 @@
+[Compositing]
+# Let fullscreen games that ask for it bypass vsync (lowest input latency).
+# KWin only tears for apps that request it; the desktop stays tear-free.
+AllowTearing=true

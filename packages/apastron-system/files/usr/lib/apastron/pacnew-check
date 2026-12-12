@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# List config files that pacman left as .pacnew (an upstream config changed
+# and needs merging). Unmerged .pacnew files are a common cause of breakage.
+mapfile -t files < <(find /etc -name '*.pacnew' 2>/dev/null)
+if (( ${#files[@]} )); then
+    echo ":: ${#files[@]} config file(s) need merging (run: sudo DIFFPROG=kdiff3 pacdiff  or  sudo pacdiff):"
+    printf '   %s\n' "${files[@]}"
+fi
+exit 0

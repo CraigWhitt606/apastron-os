@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Steam's "Switch to Desktop" calls this. Shut Steam down so the Gamescope
+# session ends and the login screen returns, where Plasma can be picked.
+steam -shutdown >/dev/null 2>&1 &

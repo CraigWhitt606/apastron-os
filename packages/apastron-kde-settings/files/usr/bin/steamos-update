@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Steam in -steamos3 mode calls this to check for OS updates. OS updates go
+# through apastron-update instead; exit code 7 tells Steam "no update available".
+exit 7

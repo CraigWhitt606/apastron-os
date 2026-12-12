@@ -1,0 +1,39 @@
+# Maintainer: ApastronOS team
+# Core system integration: GPU detection, driver guard hooks, update tool,
+# installer post-install, snapper/Limine setup.
+pkgname=apastron-system
+pkgver=${APASTRON_PKGVER:-0}
+pkgrel=1
+pkgdesc="ApastronOS system integration (drivers, updates, rollback)"
+arch=('any')
+license=('GPL-3.0-or-later')
+depends=(
+    'bash' 'curl' 'jq' 'pciutils' 'efibootmgr' 'btrfs-progs'
+    'snapper' 'snap-pac' 'limine' 'limine-mkinitcpio-hook' 'limine-snapper-sync' 'inotify-tools'
+    'pacman-contrib' 'apastron-keyring'
+)
+backup=('etc/apastron/apastron.conf')
+
+package() {
+    cp -a "$startdir/files/." "$pkgdir/"
+
+    # Driver package lists used by apastron-hwdetect (same files the snapshot froze).
+    install -d "$pkgdir/usr/share/apastron/package-sets"
+    install -m644 "$startdir"/package-sets/*.txt "$pkgdir/usr/share/apastron/package-sets/"
+
+    # Runtime config, generated from the build's config.env.
+    # shellcheck source=/dev/null
+    source "$startdir/config.env"
+    install -d "$pkgdir/etc/apastron"
+    cat > "$pkgdir/etc/apastron/apastron.conf" <<EOF
+# ApastronOS runtime configuration
+DISTRO_NAME="$DISTRO_NAME"
+DISTRO_ID="$DISTRO_ID"
+GITHUB_REPO="${GITHUB_REPOSITORY:-OWNER/REPO}"
+CHANNEL=stable
+ARCH_ARCHIVE_URL="$ARCH_ARCHIVE_URL"
+KERNELS="$KERNELS"
+EOF
+    install -dm755 "$pkgdir/var/lib/apastron"
+    chmod 755 "$pkgdir"/usr/bin/* "$pkgdir"/usr/lib/apastron/*
+}

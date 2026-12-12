@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# PostTransaction check: every installed kernel must have an Nvidia module when
+# this machine uses the Nvidia driver. Otherwise flag the system as unsafe to
+# reboot into that kernel (apastron-update reads the flag).
+
+FLAG=/var/lib/apastron/unsafe-reboot
+PROFILE=/etc/apastron/gpu-profile
+mkdir -p /var/lib/apastron
+[[ -f "$PROFILE" ]] || exit 0
+# shellcheck disable=SC1090
+. "$PROFILE"
+case "$NVIDIA_BRANCH" in open|580xx) ;; *) rm -f "$FLAG"; exit 0 ;; esac
+[[ "${NVIDIA_STATUS:-ok}" == ok ]] || exit 0
+
+missing=()
+for moddir in /usr/lib/modules/*/; do
+    [[ -f "$moddir/vmlinuz" ]] || continue          # skip leftovers of removed kernels
+    if ! find "$moddir" -name 'nvidia.ko*' -print -quit | grep -q .; then
+        missing+=("$(cat "$moddir/pkgbase" 2>/dev/null || basename "$moddir") ($(basename "$moddir"))")
+    fi
+done
+
+if (( ${#missing[@]} )); then
+    printf '%s\n' "${missing[@]}" > "$FLAG"
+    echo "!! WARNING: no Nvidia module for these kernels:"
+    printf '!!   %s\n' "${missing[@]}"
+    echo "!! Booting them will give a black screen or text console."
+    echo "!! Pick another kernel in the Limine menu, or install its module package"
+    echo "!! (linux-cachyos-<flavor>-nvidia-open / -nvidia-580xx)."
+else
+    rm -f "$FLAG"
+fi
+exit 0

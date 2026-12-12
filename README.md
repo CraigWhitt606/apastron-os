@@ -1,0 +1,98 @@
+# ApastronOS
+
+*Furthest from what breaks.*
+
+A desktop gaming distro built on CachyOS and Arch. It uses KDE Plasma (Wayland) and is designed around one goal: **updates should never break your Nvidia, AMD or Intel graphics**.
+
+## How it stays unbreakable
+
+| # | Safeguard | Where |
+|---|-----------|-------|
+| 1 | **Frozen snapshots.** Users never pull from live mirrors. Every two weeks CI freezes Arch (one day of the Arch Linux Archive) and copies the CachyOS packages we use into a GitHub release. Systems are pinned to one snapshot and only move to snapshots you've promoted. | `snapshot/`, `.github/workflows/` |
+| 2 | **Prebuilt Nvidia modules, gated in CI.** CachyOS's prebuilt modules are pinned to exact kernel versions. CI refuses to publish if any module doesn't match its kernel. Nothing compiles on the user's machine: a pacman hook blocks DKMS drivers and the wrong driver branch. | `make-snapshot.sh` §4a, `nvidia-guard` |
+| 3 | **LTS fallback kernel.** `linux-cachyos-lts` and its own Nvidia module are always installed, each with a Limine boot entry. | `system.txt`, `apastron-postinstall` |
+| 4 | **Bootable Btrfs snapshots.** snap-pac snapshots before and after every pacman run, and `apastron-update` takes one before each update. limine-snapper-sync puts them in the boot menu. `/home` is never rolled back. | `apastron-setup-snapper`, Calamares `mount.conf` |
+
+### Graphics drivers
+
+`apastron-hwdetect` reads the GPU's PCI ID and installs the matching driver:
+
+| GPU | Driver |
+|-----|--------|
+| RTX 20/30/40/50, **GTX 16-series** | current branch, open modules (`linux-cachyos-nvidia-open`) |
+| GTX 900 / GTX 10-series | 580 legacy branch (`linux-cachyos-nvidia-580xx`). Different package names, so it can never be upgraded onto 590+. |
+| GTX 700 and older (Kepler) | unsupported, uses nouveau |
+| AMD / Intel (incl. Arc) | Mesa + RADV/ANV, always installed. Old GCN 1/2 Radeons are switched from `radeon` to `amdgpu`. |
+
+It also handles:
+
+- early KMS
+- `nvidia-drm.modeset=1 fbdev=1`
+- keeping VRAM contents through suspend
+- KWin's primary GPU when CPU graphics is left enabled
+
+It runs again at every boot, so swapping your graphics card just works (one extra reboot). Exceptions go in `/etc/apastron/nvidia-overrides`.
+
+### KDE
+
+- **Plasma on Wayland only.** Plasma 6.8 drops the X11 session, and both Nvidia branches support explicit sync.
+- **Lean package set:** no Discover (it would bypass the snapshot pipeline), and Baloo file indexing is off.
+- **Tearing allowed for fullscreen games** that ask for it, for the lowest latency.
+- **Login screen:** a Wayland SDDM greeter, plus a **Steam Big Picture** (Gamescope) session option.
+- **Preinstalled:** Steam, Lutris, Heroic, ProtonPlus, MangoHud and GameMode.
+
+## Layout
+
+```
+config.env                  names, upstream URLs, kernels (single source of truth)
+snapshot/
+  package-sets/*.txt        what gets installed and frozen (edit these to change packages)
+  make-snapshot.sh          build + gate + assemble one snapshot repo
+  write-channel.sh          point testing/stable at a snapshot (never backwards)
+packages/
+  apastron-system/          hwdetect, guard hooks, apastron-update, postinstall, snapper setup
+  apastron-kde-settings/    Plasma defaults, SDDM, Steam session
+  apastron-keyring/         repo signing key
+archiso/                    live ISO overlay (merged over Arch's releng) + Calamares config
+ci/build-iso.sh             builds the ISO from a published snapshot
+.github/workflows/          snapshot.yml (1st + 15th), promote.yml (manual)
+```
+
+## Getting started
+
+1. **Create a GitHub repo** and push this project. Under Settings → Actions → General → Workflow permissions, choose **Read and write**.
+2. **Make a signing key** (recommended; unsigned works for testing):
+   ```bash
+   gpg --quick-gen-key "ApastronOS Repo <you@example.com>" ed25519 sign never
+   gpg --armor --export-secret-keys <KEYID>   # → secret GPG_PRIVATE_KEY
+   ```
+   Add secrets `GPG_PRIVATE_KEY` and `GPG_KEY_ID`.
+3. **Run the `snapshot` workflow** manually (Actions → snapshot → Run). It publishes `snapshot-YYYYMMDD` with the repo and the ISO, and points the `testing` channel at it.
+4. **Test it**, first in a VM, then on real hardware ([TESTING.md](TESTING.md)).
+5. **Run `promote`** with that snapshot id. Stable users get it on their next `apastron-update`.
+
+After that, snapshots arrive automatically on the 1st and 15th. You test and promote.
+
+## User commands
+
+```bash
+sudo apastron-update            # move to the newest tested snapshot (snapshot taken first)
+apastron-update --status        # channel, snapshot, driver profile
+sudo apastron-update --channel testing
+apastron-hwdetect               # show detected GPUs and chosen driver
+sudo apastron-hwdetect --install
+```
+
+Plain `sudo pacman -S <pkg>` works normally for installing software. `pacman -Syu` is harmless, but finds nothing new because the system is pinned.
+
+**If an update breaks something:** reboot, open the Limine menu, and either pick the LTS kernel or boot the snapshot from before the update.
+
+## Verify on your first build
+
+These details couldn't be confirmed without building on Arch. Each one fails loudly if it's wrong:
+
+- **Calamares package:** `cachyos-calamares-next` (in `live.txt`) is assumed to accept the upstream-style config in `archiso/airootfs/etc/calamares/`. CachyOS also ships variants like `cachyos-calamares-qt6-next-limine`. If the installer misbehaves, compare with CachyOS's own Calamares config.
+- **Limine tooling:** `apastron-postinstall` probes for `limine-mkinitcpio` / `limine-update` and falls back to writing `limine.conf` itself. Check the `/etc/default/limine` keys against the installed `limine-mkinitcpio-hook`, and confirm snapshots appear in the boot menu.
+- **CachyOS signing key:** `CACHYOS_KEY_ID` in `config.env`. The snapshot fails with the actual key fingerprint if it's different.
+- **Arch Linux Archive:** fine while developing and for a small user base. If you grow, point `ARCH_ARCHIVE_URL` at your own mirror snapshot to avoid loading the archive.
+- **Panel pin for Heroic:** assumes `heroic.desktop` in the panel layout JS. Adjust it if the launcher icon doesn't show up.

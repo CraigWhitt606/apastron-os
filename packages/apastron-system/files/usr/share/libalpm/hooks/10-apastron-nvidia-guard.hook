@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *nvidia*
+
+[Action]
+Description = Checking Nvidia driver branch matches this GPU...
+When = PreTransaction
+Exec = /usr/lib/apastron/nvidia-guard
+NeedsTargets
+AbortOnFail

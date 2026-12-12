@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# PreTransaction guard (AbortOnFail): stop pacman from installing the wrong
+# Nvidia driver branch for this machine, or DKMS modules, which compile on the
+# user's machine and can fail after a kernel update. Prebuilt modules only.
+# Targets arrive on stdin. Intentional switches set APASTRON_ALLOW_DRIVER_SWITCH=1.
+
+[[ "${APASTRON_ALLOW_DRIVER_SWITCH:-0}" == 1 ]] && exit 0
+PROFILE=/etc/apastron/gpu-profile
+[[ -f "$PROFILE" ]] || exit 0
+# shellcheck disable=SC1090
+. "$PROFILE"
+
+bad=()
+while read -r pkg; do
+    case "$pkg" in
+        *nvidia*-dkms)
+            bad+=("$pkg (DKMS builds can break on kernel updates; use the prebuilt linux-cachyos-*-nvidia-* packages)") ;;
+        nvidia-utils|lib32-nvidia-utils|*-nvidia-open)
+            [[ "$NVIDIA_BRANCH" == 580xx ]] && bad+=("$pkg (current branch does not support this GTX 900/10-series GPU)") ;;
+        *nvidia-580xx*)
+            [[ "$NVIDIA_BRANCH" == open ]] && bad+=("$pkg (this GPU uses the current open-module branch)") ;;
+    esac
+done
+
+if (( ${#bad[@]} )); then
+    echo ":: ApastronOS driver guard stopped this transaction:"
+    printf '   - %s\n' "${bad[@]}"
+    echo "   If you really mean it: sudo APASTRON_ALLOW_DRIVER_SWITCH=1 pacman ..."
+    echo "   To re-detect drivers after changing GPUs: sudo apastron-hwdetect --install"
+    exit 1
+fi
+exit 0
