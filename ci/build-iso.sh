@@ -54,10 +54,6 @@ rm -rf "$AR/etc/systemd/network" "$AR/etc/systemd/system/systemd-networkd-wait-o
        "$AR/etc/xdg/reflector" "$AR/etc/systemd/system/cloud-init.target.wants" \
        "$AR/etc/systemd/system/systemd-networkd.socket.d" "$AR/etc/motd"
 cp -a "$REPO_ROOT/archiso/." "$PROFILE/"
-# The installer package owns files in /etc/calamares, so ship our config elsewhere;
-# the live session copies it into place at boot (after packages are installed).
-mkdir -p "$AR/usr/share/$DISTRO_ID"
-mv "$AR/etc/calamares" "$AR/usr/share/$DISTRO_ID/calamares-config"
 sed -i "s/@SNAPSHOT_ID@/$SNAPSHOT_ID/g" "$PROFILE/profiledef.sh"
 
 # Packages: everything installed systems get, plus live-only tools.
