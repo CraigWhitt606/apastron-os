@@ -20,6 +20,7 @@ SNAPSHOT_ID="${SNAPSHOT_ID:-$(date -u +%Y%m%d)}"
 ARCH_DATE="$(date -u -d "-${ARCH_SNAPSHOT_LAG_DAYS} days" +%F)"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 WORK="$(mktemp -d /tmp/snapshot.XXXXXX)"
+chmod 755 "$WORK"
 SIGNED="unsigned"; [[ -n "${GPG_KEY_ID:-}" ]] && SIGNED="signed"
 
 [[ $EUID -eq 0 ]] || die "run as root (inside the build container)"
