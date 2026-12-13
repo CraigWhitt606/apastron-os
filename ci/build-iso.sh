@@ -87,6 +87,26 @@ mapfile -t extra < <(comm -13 "$WORK/iso-closure.txt" "$WORK/full-closure.txt")
 "${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
 log "  ${#extra[@]} offline package(s): ${extra[*]}"
 
+# --- Pre-download every package, retrying if the archive is slow --------------
+# The Arch Linux Archive is a free community server and sometimes crawls. A
+# failed download inside mkarchiso wastes the whole build, so fetch everything
+# into the host package cache first (mkarchiso reuses that cache), with retries.
+# Build-time only: stalled downloads wait instead of failing after 10 seconds.
+sed -i '/^\[options\]/a DisableDownloadTimeout' "$PROFILE/pacman.conf"
+log "Pre-downloading packages"
+mapfile -t all_pkgs < <(read_sets system.txt live.txt)
+mkdir -p "$WORK/dl-db"
+fetched=0
+for attempt in 1 2 3; do
+    if pacman --config "$PROFILE/pacman.conf" --dbpath "$WORK/dl-db" --noconfirm \
+            -Syw "${all_pkgs[@]}" >/dev/null; then
+        fetched=1; break
+    fi
+    warn "package download failed (attempt $attempt of 3); the archive may be slow. Retrying in 2 minutes"
+    sleep 120
+done
+(( fetched )) || die "could not download packages after 3 attempts (archive.archlinux.org slow or down?). Try again later."
+
 # --- Build the installer against this exact snapshot ----------------------------
 # Prebuilt installer packages go stale when Arch updates the libraries they
 # link to. Building Calamares here, in a clean root made only from this

@@ -42,6 +42,14 @@ one commit, one snapshot.
 
 ## Later / optional
 
+- [ ] **Xbox controller drivers (low priority).** PlayStation controllers and
+      Xbox controllers over USB or Bluetooth already work through the kernel.
+      Missing: the Xbox Wireless USB dongle (needs `xone`) and fuller Xbox
+      Bluetooth support (rumble, all buttons: `xpadneo`). Both are DKMS drivers
+      upstream, which compile on the user's machine and can break on kernel
+      updates. Build them per kernel in CI instead, like the Nvidia modules,
+      and gate snapshots on them building.
+
 - [ ] **Secure Boot support.** Sign the kernels and bootloader with our own keys.
       Mainly matters for users who need Secure Boot switched on.
 
