@@ -149,54 +149,6 @@ for f in "$WORK"/dl/*.pkg.tar.zst; do
 done
 unset GNUPGHOME
 
-# --- 4c. Installer compatibility ---------------------------------------------
-# CachyOS's installer (Calamares) is rebuilt less often than Arch updates Boost.
-# If it was linked against an older Boost than this snapshot's Arch has, it can't
-# start. Detect that and ship just the old Boost library files it needs, in a
-# small live-ISO-only package.
-INSTALLER_COMPAT=""
-cal_pkg="$(compgen -G "$WORK/dl/cachyos-calamares*.pkg.tar.zst" | head -n1 || true)"
-if [[ -n "$cal_pkg" ]]; then
-    mkdir -p "$WORK/cal"
-    bsdtar -xf "$cal_pkg" -C "$WORK/cal" usr 2>/dev/null || true
-    mapfile -t cal_needed < <(find "$WORK/cal" -type f -exec readelf -d {} + 2>/dev/null \
-        | grep -o 'libboost_[A-Za-z0-9_]*\.so\.[0-9.]*' | sort -u)
-    arch_boost="$(pkg_field extra/boost-libs Version | cut -d- -f1)"
-    mapfile -t stale < <(printf '%s\n' "${cal_needed[@]}" | grep -v "\.so\.${arch_boost}\$" || true)
-    if (( ${#stale[@]} )); then
-        want_boost="${stale[0]##*.so.}"
-        log "Installer needs Boost $want_boost, Arch has $arch_boost: building compat package"
-        old_pkg="$(curl -fsSL "$ARCH_PACKAGES_URL/b/boost-libs/" \
-            | grep -o "boost-libs-${want_boost//./\\.}-[0-9.]*-x86_64\.pkg\.tar\.zst" | sort -uV | tail -n1)"
-        [[ -n "$old_pkg" ]] || die "Arch archive has no boost-libs $want_boost"
-        cdir="$WORK/compat/$DISTRO_ID-installer-compat"; mkdir -p "$cdir/libs"
-        curl -fsSL --retry 3 -o "$WORK/compat/$old_pkg" "$ARCH_PACKAGES_URL/b/boost-libs/$old_pkg"
-        for lib in "${stale[@]}"; do
-            bsdtar -xf "$WORK/compat/$old_pkg" -C "$cdir/libs" --strip-components 2 "usr/lib/$lib" \
-                || die "$lib not found in $old_pkg"
-        done
-        cat > "$cdir/PKGBUILD" <<PKG
-pkgname=$DISTRO_ID-installer-compat
-pkgver=${want_boost}
-pkgrel=$SNAPSHOT_ID
-pkgdesc="Old Boost libraries for the live installer only (removed after install)"
-arch=('x86_64')
-license=('BSL-1.0')
-options=('!strip')
-package() { install -Dm755 -t "\$pkgdir/usr/lib" "\$startdir"/libs/*; }
-PKG
-        chown -R builder: "$WORK/compat"
-        (cd "$cdir" && sudo -u builder env PKGDEST="$WORK/local-repo" makepkg -f --nodeps --noconfirm) \
-            || die "building installer compat package failed"
-        if [[ "$SIGNED" == signed ]]; then
-            for p in "$WORK"/local-repo/"$DISTRO_ID"-installer-compat-*.pkg.tar.zst; do
-                gpg --batch --yes --local-user "$GPG_KEY_ID" --detach-sign "$p"
-            done
-        fi
-        INSTALLER_COMPAT="$DISTRO_ID-installer-compat"
-    fi
-fi
-
 # --- 5. Assemble the repo ----------------------------------------------------
 log "Assembling repo"
 for f in "$WORK"/local-repo/*.pkg.tar.zst* "$WORK"/dl/*.pkg.tar.zst*; do
@@ -241,7 +193,6 @@ cat > "$OUT_DIR/manifest.json" <<EOF
   "kernels": {${kernels_json%,}},
   "nvidia": {"open": "$NV_OPEN", "580xx": "$NV_580"},
   "cachyos_packages": $(wc -l < "$WORK/cachyos-urls.txt"),
-  "installer_compat": "$INSTALLER_COMPAT",
   "git_commit": "${GITHUB_SHA:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
 }
 EOF

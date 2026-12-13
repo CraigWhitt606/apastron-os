@@ -1,0 +1,45 @@
+# Maintainer: ApastronOS
+# Calamares installer for the live ISO, built by ci/build-iso.sh inside a
+# clean environment made from the exact snapshot the ISO uses, so it always
+# matches that snapshot's libraries. Removed from installed systems.
+pkgname=apastron-calamares
+_upstream=calamares
+pkgver=3.3.14
+pkgrel=1
+pkgdesc="Calamares installer for the ApastronOS live ISO"
+arch=('x86_64')
+url="https://calamares.io"
+license=('GPL-3.0-or-later')
+provides=('calamares')
+conflicts=('calamares')
+options=('!debug')
+depends=(
+    'qt6-base' 'qt6-declarative' 'qt6-svg' 'kcoreaddons' 'kcrash' 'kpmcore'
+    'polkit-qt6' 'yaml-cpp' 'python' 'libpwquality'
+    'squashfs-tools' 'rsync' 'ckbcomp' 'gptfdisk' 'dosfstools' 'btrfs-progs' 'efibootmgr'
+)
+makedepends=('cmake' 'extra-cmake-modules' 'ninja' 'qt6-tools' 'git')
+# Tagged upstream release; git verifies the content.
+source=("$_upstream::git+https://github.com/calamares/calamares.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+    # Python modules use the bundled pybind11 (no Boost). Modules we don't use
+    # are skipped so they don't pull in extra libraries.
+    cmake -S "$_upstream" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DWITH_QT6=ON \
+        -DWITH_PYTHON=ON \
+        -DWITH_PYBIND11=ON \
+        -DINSTALL_CONFIG=OFF \
+        -DBUILD_TESTING=OFF \
+        -DBUILD_SCHEMA_TESTING=OFF \
+        -DSKIP_MODULES="dracut dracutlukscfg dummycpp dummyprocess dummypython initramfs initramfscfg interactiveterminal luksbootkeyfile luksopenswaphookcfg mkinitfs openrcdmcryptcfg plasmalnf plymouthcfg services-openrc tracking zfs zfshostid"
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}

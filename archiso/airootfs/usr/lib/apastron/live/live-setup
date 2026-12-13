@@ -2,6 +2,7 @@
 # Live session only: passwordless 'liveuser' with sudo, and an installer icon.
 set -e
 # Our installer settings replace the Calamares package defaults.
+mkdir -p /etc/calamares
 cp -a /usr/share/apastron/calamares-config/. /etc/calamares/
 if ! id liveuser &>/dev/null; then
     useradd -m -G wheel,video,audio,network -s /bin/bash liveuser

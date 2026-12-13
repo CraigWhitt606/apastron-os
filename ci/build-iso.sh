@@ -62,8 +62,6 @@ sed -i "s/@SNAPSHOT_ID@/$SNAPSHOT_ID/g" "$PROFILE/profiledef.sh"
 
 # Packages: everything installed systems get, plus live-only tools.
 read_sets system.txt live.txt > "$PROFILE/packages.x86_64"
-compat="$(jq -r '.installer_compat // empty' "$WORK/manifest.json")"
-[[ -n "$compat" ]] && echo "$compat" >> "$PROFILE/packages.x86_64"
 
 # pacman: build-time config reads mirrorlists in the profile dir; the image gets
 # the same config reading /etc/pacman.d. Both are pinned to this snapshot.
@@ -88,6 +86,32 @@ mapfile -t extra < <(comm -13 "$WORK/iso-closure.txt" "$WORK/full-closure.txt")
 (( ${#extra[@]} )) || die "postinstall packages resolved to nothing"
 "${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
 log "  ${#extra[@]} offline package(s): ${extra[*]}"
+
+# --- Build the installer against this exact snapshot ----------------------------
+# Prebuilt installer packages go stale when Arch updates the libraries they
+# link to. Building Calamares here, in a clean root made only from this
+# snapshot's packages, means it always matches the live system it runs in.
+log "Building the Calamares installer against snapshot $SNAPSHOT_ID"
+CH="$WORK/installer-root"; LOCAL="$WORK/installer-repo"
+mkdir -p "$CH" "$LOCAL"
+mapfile -t cal_deps < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ \
+    "$REPO_ROOT/installer/calamares/PKGBUILD")
+pacstrap -C "$PROFILE/pacman.conf" -c -M "$CH" base-devel "${cal_deps[@]}" >/dev/null \
+    || die "could not set up the installer build root"
+mkdir -p "$CH/build"; cp -a "$REPO_ROOT/installer/calamares/." "$CH/build/"
+arch-chroot "$CH" bash -c 'useradd -m builder && chown -R builder /build &&
+    cd /build && su builder -c "makepkg --noconfirm"' \
+    || die "building Calamares failed (see the compiler output above)"
+cp "$CH"/build/*.pkg.tar.zst "$LOCAL/"
+repo-add -q "$LOCAL/$DISTRO_ID-installer.db.tar.gz" "$LOCAL"/*.pkg.tar.zst
+{
+    echo ""
+    echo "# Installer built for this ISO only (not in the live system's own pacman.conf)."
+    echo "[$DISTRO_ID-installer]"
+    echo "SigLevel = Optional TrustAll"
+    echo "Server = file://$LOCAL"
+} >> "$PROFILE/pacman.conf"
+echo "$DISTRO_ID-calamares" >> "$PROFILE/packages.x86_64"
 
 # Live services
 wants="$AR/etc/systemd/system/multi-user.target.wants"; mkdir -p "$wants"

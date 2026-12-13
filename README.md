@@ -91,7 +91,7 @@ Plain `sudo pacman -S <pkg>` works normally for installing software. `pacman -Sy
 
 These details couldn't be confirmed without building on Arch. Each one fails loudly if it's wrong:
 
-- **Calamares package:** `cachyos-calamares-next` (in `live.txt`) is assumed to accept the upstream-style config in `archiso/airootfs/etc/calamares/`. CachyOS also ships variants like `cachyos-calamares-qt6-next-limine`. If the installer misbehaves, compare with CachyOS's own Calamares config.
+- **Installer:** Calamares is built from the official source (`installer/calamares/`) during every ISO build, against that snapshot's libraries, so it can't go stale. To update it, change `pkgver` in its PKGBUILD to a newer upstream release tag.
 - **Limine tooling:** `apastron-postinstall` probes for `limine-mkinitcpio` / `limine-update` and falls back to writing `limine.conf` itself. Check the `/etc/default/limine` keys against the installed `limine-mkinitcpio-hook`, and confirm snapshots appear in the boot menu.
 - **CachyOS signing key:** `CACHYOS_KEY_ID` in `config.env`. The snapshot fails with the actual key fingerprint if it's different.
 - **Arch Linux Archive:** fine while developing and for a small user base. If you grow, point `ARCH_ARCHIVE_URL` at your own mirror snapshot to avoid loading the archive.

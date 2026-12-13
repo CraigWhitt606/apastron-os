@@ -4,5 +4,6 @@ syslinux
 memtest86+
 memtest86+-efi
 edk2-shell
-cachyos-calamares-next
+# The installer itself (apastron-calamares) is built per ISO by ci/build-iso.sh.
+ckbcomp
 gparted
