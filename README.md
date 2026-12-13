@@ -1,3 +1,7 @@
+> ⚠️ **Not ready for use.** ApastronOS is in early development. Current builds are
+> unsigned test snapshots for the developer's own testing. Don't install them on
+> anything you care about.
+
 # ApastronOS
 
 *Furthest from what breaks.*
