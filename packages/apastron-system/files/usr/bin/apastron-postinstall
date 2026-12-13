@@ -142,6 +142,15 @@ apastron-setup-snapper || log "snapper setup failed (system will still boot)"
 # 8. Services -----------------------------------------------------------------------
 systemctl enable NetworkManager.service bluetooth.service sddm.service fstrim.timer 2>/dev/null || true
 systemctl enable vboxservice.service 2>/dev/null || true   # only runs inside VirtualBox
+
+# First login defaults to the Plasma desktop, not the Steam Big Picture session
+# (the login screen otherwise picks whichever session it lists first, and the
+# Steam session needs a real GPU). After that it remembers the user's choice.
+if [[ ! -s /var/lib/sddm/state.conf ]]; then
+    install -d -o sddm -g sddm /var/lib/sddm 2>/dev/null || mkdir -p /var/lib/sddm
+    printf '[Last]\nSession=/usr/share/wayland-sessions/plasma.desktop\n' > /var/lib/sddm/state.conf
+    chown sddm:sddm /var/lib/sddm/state.conf 2>/dev/null || true
+fi
 systemctl set-default graphical.target
 
 log "done"

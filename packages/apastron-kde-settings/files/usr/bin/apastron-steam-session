@@ -14,4 +14,11 @@ if [[ -r "$user_args" ]]; then
     args+=("${extra[@]}")
 fi
 
+# Gamescope needs a GPU with Vulkan. Without one (e.g. a virtual machine) it
+# can't start: end the session so the login screen comes back.
+if command -v vulkaninfo >/dev/null && ! vulkaninfo --summary >/dev/null 2>&1; then
+    echo "apastron-steam-session: no Vulkan-capable GPU found; returning to login screen" >&2
+    exit 1
+fi
+
 exec gamescope "${args[@]}" -- steam -gamepadui -steamos3
