@@ -62,6 +62,8 @@ sed -i "s/@SNAPSHOT_ID@/$SNAPSHOT_ID/g" "$PROFILE/profiledef.sh"
 
 # Packages: everything installed systems get, plus live-only tools.
 read_sets system.txt live.txt > "$PROFILE/packages.x86_64"
+compat="$(jq -r '.installer_compat // empty' "$WORK/manifest.json")"
+[[ -n "$compat" ]] && echo "$compat" >> "$PROFILE/packages.x86_64"
 
 # pacman: build-time config reads mirrorlists in the profile dir; the image gets
 # the same config reading /etc/pacman.d. Both are pinned to this snapshot.
@@ -118,7 +120,24 @@ sed -e "s/^title.*/title    $DISTRO_NAME live, safe graphics (nomodeset)/" \
 # --- Build ------------------------------------------------------------------------
 log "Running mkarchiso"
 rm -rf "$OUT_DIR"; mkdir -p "$OUT_DIR"
-mkarchiso -v -r -w "$WORK/work" -o "$OUT_DIR" "$PROFILE"
+mkarchiso -v -w "$WORK/work" -o "$OUT_DIR" "$PROFILE"
+
+# Every key program in the live system must find all its libraries. Catches a
+# package built against a different library version (e.g. the installer vs Boost)
+# here, instead of on someone's screen.
+log "Checking key programs for missing libraries"
+airootfs="$WORK/work/x86_64/airootfs"
+broken=0
+for bin in /usr/bin/calamares /usr/bin/kwin_wayland /usr/bin/plasmashell /usr/bin/sddm \
+           /usr/bin/snapper /usr/bin/gamescope /usr/bin/konsole /usr/bin/dolphin /usr/bin/pacman; do
+    [[ -e "$airootfs$bin" ]] || { warn "$bin not in live system"; continue; }
+    missing="$(chroot "$airootfs" ldd "$bin" 2>/dev/null | grep 'not found' || true)"
+    if [[ -n "$missing" ]]; then
+        printf '%s is missing libraries:\n%s\n' "$bin" "$missing" >&2
+        broken=1
+    fi
+done
+(( broken == 0 )) || die "live system has programs with missing libraries (see above). Not publishing this ISO."
 
 iso="$(compgen -G "$OUT_DIR/*.iso" | head -n1)"
 [[ -n "$iso" ]] || die "mkarchiso produced no ISO"

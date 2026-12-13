@@ -14,6 +14,7 @@ fail() { echo "apastron-postinstall: ERROR: $*" >&2; exit 1; }
 # 1. Strip live-ISO-only bits ---------------------------------------------------
 log "removing live-only packages and config"
 mapfile -t live_pkgs < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' /usr/share/apastron/package-sets/live.txt | grep -v '^$')
+live_pkgs+=(apastron-installer-compat)   # old libraries only the live installer needed
 mapfile -t installed_live < <(pacman -Qq "${live_pkgs[@]}" 2>/dev/null || true)
 (( ${#installed_live[@]} )) && pacman -Rns --noconfirm "${installed_live[@]}" || true
 rm -f  /etc/sddm.conf.d/00-live-autologin.conf \
