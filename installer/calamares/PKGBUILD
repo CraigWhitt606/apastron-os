@@ -24,6 +24,15 @@ source=("$_upstream::git+https://github.com/calamares/calamares.git#tag=v$pkgver
 sha256sums=('SKIP')
 
 build() {
+    # Compile for any 64-bit x86 CPU (Arch's baseline). The build machine's own
+    # makepkg settings may target its newer CPU, which makes the installer crash
+    # with "Illegal instruction" on older PCs and in virtual machines.
+    export CFLAGS="-march=x86-64 -mtune=generic -O2 -pipe -fno-plt -fexceptions \
+        -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security \
+        -fstack-clash-protection -fcf-protection"
+    export CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"
+    echo "Building with CFLAGS: $CFLAGS"
+
     # Python modules use the bundled pybind11 (no Boost). Modules we don't use
     # are skipped so they don't pull in extra libraries.
     cmake -S "$_upstream" -B build -G Ninja \

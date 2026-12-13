@@ -1,10 +1,10 @@
-> ⚠️ **Not ready for use.** ApastronOS is in early development. Current builds are
-> unsigned test snapshots for the developer's own testing. Don't install them on
-> anything you care about.
-
 # ApastronOS
 
 *Furthest from what breaks.*
+
+> ⚠️ **Not ready for use.** ApastronOS is in early development. Current builds are
+> unsigned test snapshots for the developer's own testing. Don't install them on
+> anything you care about.
 
 A desktop gaming distro built on CachyOS and Arch. It uses KDE Plasma (Wayland) and is designed around one goal: **updates should never break your Nvidia, AMD or Intel graphics**.
 

@@ -99,6 +99,10 @@ mapfile -t cal_deps < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${m
 pacstrap -C "$PROFILE/pacman.conf" -c -M "$CH" base-devel "${cal_deps[@]}" >/dev/null \
     || die "could not set up the installer build root"
 mkdir -p "$CH/build"; cp -a "$REPO_ROOT/installer/calamares/." "$CH/build/"
+# Show the build root's default compiler targets in the log (the PKGBUILD
+# overrides them with generic x86-64, but this makes any surprise visible).
+grep -h -E '^\s*(CFLAGS|CXXFLAGS)=' "$CH"/etc/makepkg.conf "$CH"/etc/makepkg.conf.d/*.conf 2>/dev/null \
+    | sed 's/^/  build root default: /' || true
 arch-chroot "$CH" bash -c 'useradd -m builder && chown -R builder /build &&
     cd /build && su builder -c "makepkg --noconfirm"' \
     || die "building Calamares failed (see the compiler output above)"
