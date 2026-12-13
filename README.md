@@ -6,6 +6,8 @@
 > unsigned test snapshots for the developer's own testing. Don't install them on
 > anything you care about.
 
+Planned work and ideas are tracked in [ROADMAP.md](ROADMAP.md).
+
 A desktop gaming distro built on CachyOS and Arch. It uses KDE Plasma (Wayland) and is designed around one goal: **updates should never break your Nvidia, AMD or Intel graphics**.
 
 ## How it stays unbreakable

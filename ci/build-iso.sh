@@ -117,10 +117,14 @@ repo-add -q "$LOCAL/$DISTRO_ID-installer.db.tar.gz" "$LOCAL"/*.pkg.tar.zst
 } >> "$PROFILE/pacman.conf"
 echo "$DISTRO_ID-calamares" >> "$PROFILE/packages.x86_64"
 
+# releng sets root's shell to zsh, which we don't ship.
+sed -i 's#:/usr/bin/zsh$#:/bin/bash#' "$AR/etc/passwd"
+
 # Live services
 wants="$AR/etc/systemd/system/multi-user.target.wants"; mkdir -p "$wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$wants/NetworkManager.service"
 ln -sf /usr/lib/systemd/system/bluetooth.service      "$wants/bluetooth.service"
+ln -sf /usr/lib/systemd/system/vboxservice.service    "$wants/vboxservice.service"
 ln -sf /etc/systemd/system/apastron-live-setup.service "$wants/apastron-live-setup.service"
 ln -sf /usr/lib/systemd/system/sddm.service "$AR/etc/systemd/system/display-manager.service"
 ln -sf /usr/lib/systemd/system/graphical.target "$AR/etc/systemd/system/default.target"

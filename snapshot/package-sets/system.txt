@@ -24,6 +24,7 @@ pciutils
 usbutils
 fwupd
 zram-generator
+virtualbox-guest-utils
 
 ## Kernels: main + LTS fallback, both prebuilt by CachyOS (safeguards 2 + 3)
 linux-cachyos
