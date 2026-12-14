@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="ApastronOS KDE Plasma defaults and Steam session"
 arch=('any')
 license=('GPL-3.0-or-later')
-depends=('plasma-desktop' 'sddm' 'kwin' 'breeze' 'gamescope' 'steam' 'mangohud')
+depends=('apastron-branding' 'plasma-desktop' 'sddm' 'kwin' 'breeze' 'gamescope' 'steam' 'mangohud')
 conflicts=('steamos-session-select')
 backup=('etc/sddm.conf.d/10-apastron.conf')
 

@@ -81,6 +81,7 @@ kwalletmanager
 sddm
 sddm-kcm
 konsole
+fastfetch
 dolphin
 ark
 spectacle
@@ -111,3 +112,4 @@ winetricks
 apastron-keyring
 apastron-system
 apastron-kde-settings
+apastron-branding

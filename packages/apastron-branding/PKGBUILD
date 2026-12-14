@@ -1,0 +1,21 @@
+# Maintainer: ApastronOS team
+# Logo, icons, wallpapers, system name and login/lock screen backgrounds.
+pkgname=apastron-branding
+pkgver=${APASTRON_PKGVER:-0}
+pkgrel=1
+pkgdesc="ApastronOS logo, wallpapers and system branding"
+arch=('any')
+license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
+depends=('filesystem' 'hicolor-icon-theme')
+optdepends=('fastfetch: system info with the ApastronOS logo')
+install=apastron-branding.install
+backup=('usr/share/sddm/themes/breeze/theme.conf.user'
+        'etc/xdg/kscreenlockerrc'
+        'etc/xdg/fastfetch/config.jsonc')
+
+package() {
+    cp -a "$startdir/files/." "$pkgdir/"
+    chmod 755 "$pkgdir/usr/lib/apastron/brand-os-release"
+    find "$pkgdir/usr/share" -type f -exec chmod 644 {} +
+    find "$pkgdir" -type d -exec chmod 755 {} +
+}

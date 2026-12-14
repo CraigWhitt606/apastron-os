@@ -16,8 +16,8 @@ strings:
     versionedName:       "ApastronOS"
     shortVersionedName:  "ApastronOS"
     bootloaderEntryName: "ApastronOS"
-    productUrl:          ""
-    supportUrl:          ""
+    productUrl:          "https://github.com/CraigWhitt606/apastron-os"
+    supportUrl:          "https://github.com/CraigWhitt606/apastron-os/issues"
 
 images:
     productLogo:    "logo.png"
@@ -28,7 +28,7 @@ slideshow:    "show.qml"
 slideshowAPI: 2
 
 style:
-    SidebarBackground:        "#1b1e24"
-    SidebarText:              "#e6e6e6"
+    SidebarBackground:        "#140C26"
+    SidebarText:              "#D8CEF5"
     SidebarTextCurrent:       "#ffffff"
-    SidebarBackgroundCurrent: "#3daee9"
+    SidebarBackgroundCurrent: "#5A3E8C"

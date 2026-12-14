@@ -1,0 +1,9 @@
+post_install() {
+    # The hook isn't active in the same transaction that installs it.
+    /usr/lib/apastron/brand-os-release || true
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+    return 0
+}
+post_upgrade() {
+    post_install
+}

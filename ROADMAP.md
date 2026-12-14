@@ -21,17 +21,20 @@ one commit, one snapshot.
 
 ## Branding
 
-- [ ] **Logo.** Design an ApastronOS logo. The name suggests an idea: a binary
-      star, two stars on their orbits at their farthest apart. Needed as a square
-      icon (SVG, plus PNGs at 256 and 512 px) and a wide version with the name.
-      Places it goes:
-      - Installer: `archiso/airootfs/etc/calamares/branding/apastron/`
-        (`logo.png`, `welcome.png`; currently a placeholder "A")
-      - App launcher button on the panel (Kickoff's "start-here" icon)
-      - Login screen (SDDM) and the Plasma startup splash
-      - System info (`/etc/os-release` LOGO field, shown by fastfetch and
-        System Settings → About this System)
-      - GitHub repo social preview image and README header
+- [x] **Logo.** Two stars at opposite ends of a tilted orbit, in the Nebula
+      colors (pink #FF6FA8, teal #45E0C8, orbit #9A86C8 on #1A1030). Files in
+      `docs/logo/` and the `apastron-branding` package. Now used by the
+      installer, app launcher button, startup splash, About this System,
+      fastfetch and `/etc/os-release`.
+- [x] **Wallpapers.** Five Nebula wallpapers (Nebula is the default; Orbit is
+      used for the login and lock screens), chosen in Desktop and Wallpaper settings.
+- [ ] **GitHub social preview.** Upload `docs/logo/social-preview.png` in the
+      repo's Settings → General → Social preview.
+- [ ] **Nebula color scheme.** A Plasma color scheme and accent color to match
+      the logo, replacing stock Breeze Dark (see the desktop-look notes doc).
+- [ ] **Boot menu colors.** Theme the Limine menu to match.
+- [ ] **Login screen theme.** The SDDM Breeze theme shows our wallpaper; a
+      matching custom theme could come later.
 
 ## Before anyone else installs ApastronOS
 

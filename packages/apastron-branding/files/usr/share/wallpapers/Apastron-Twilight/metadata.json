@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Apastron-Twilight",
+    "Name": "Apastron Twilight",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "ApastronOS"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Apastron-Starfield",
+    "Name": "Apastron Starfield",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "ApastronOS"
+      }
+    ]
+  }
+}

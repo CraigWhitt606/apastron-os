@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Apastron-Orbit",
+    "Name": "Apastron Orbit",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "ApastronOS"
+      }
+    ]
+  }
+}

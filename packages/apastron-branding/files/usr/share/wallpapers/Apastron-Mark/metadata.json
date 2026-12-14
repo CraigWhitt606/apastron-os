@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Apastron-Mark",
+    "Name": "Apastron Mark",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "ApastronOS"
+      }
+    ]
+  }
+}

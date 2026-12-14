@@ -18,7 +18,7 @@ cat > "$desk/install-apastron.desktop" <<'DESK'
 Type=Application
 Name=Install ApastronOS
 Exec=sudo -E calamares
-Icon=calamares
+Icon=apastron
 Terminal=false
 DESK
 chmod +x "$desk/install-apastron.desktop"

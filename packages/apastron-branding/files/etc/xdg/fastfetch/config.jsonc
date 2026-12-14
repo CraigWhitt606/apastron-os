@@ -1,0 +1,22 @@
+// ApastronOS default for fastfetch. Your own ~/.config/fastfetch/config.jsonc
+// takes priority over this file.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/apastron/fastfetch/logo.txt",
+    "color": {
+      "1": "38;2;154;134;200",
+      "2": "38;2;255;111;168",
+      "3": "38;2;69;224;200"
+    },
+    "padding": { "top": 1, "right": 3 }
+  },
+  "display": {
+    "color": { "keys": "38;2;255;111;168", "title": "38;2;69;224;200" }
+  },
+  "modules": [
+    "title", "separator", "os", "kernel", "uptime", "packages", "shell",
+    "de", "wm", "terminal", "cpu", "gpu", "memory", "disk", "break", "colors"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Apastron-Nebula",
+    "Name": "Apastron Nebula",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "ApastronOS"
+      }
+    ]
+  }
+}

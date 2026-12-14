@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/apastron-wordmark-dark.svg">
+    <img src="docs/logo/apastron-wordmark-light.svg" alt="ApastronOS" width="420">
+  </picture>
+</p>
+
 # ApastronOS
 
 *Furthest from what breaks.*
@@ -57,7 +64,8 @@ snapshot/
   write-channel.sh          point testing/stable at a snapshot (never backwards)
 packages/
   apastron-system/          hwdetect, guard hooks, apastron-update, postinstall, snapper setup
-  apastron-kde-settings/    Plasma defaults, SDDM, Steam session
+  apastron-kde-settings/    Plasma defaults, SDDM, Steam session, startup splash
+  apastron-branding/        Logo, icons, wallpapers, fastfetch logo, system name
   apastron-keyring/         repo signing key
 archiso/                    live ISO overlay (merged over Arch's releng) + Calamares config
 ci/build-iso.sh             builds the ISO from a published snapshot
