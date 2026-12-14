@@ -38,9 +38,75 @@ one commit, one snapshot.
 - [ ] **Repo signing key.** Create the GPG key, add the `GPG_PRIVATE_KEY` and
       `GPG_KEY_ID` secrets to GitHub (see README → Getting started).
 - [ ] **First stable release.** Test a signed snapshot, then run the promote workflow.
+- [ ] **New default packages reach existing installs.** `apastron-update`
+      only upgrades what's installed, so packages later added to
+      `system.txt` reach new installs only. Make the update tool also install
+      anything on the default list that's missing (and say what it added).
 - [ ] **Remove the "Not ready for use" warning** from the README.
 
+## Security
+
+Hardening that sets ApastronOS apart, without breaking games.
+
+- [ ] **Security fast lane.** CI checks every snapshot against Arch's security
+      advisories (`arch-audit`). When a serious fix lands for something we ship
+      (Firefox, the kernel, ...), build an out-of-cycle snapshot and alert the
+      maintainer, instead of waiting for the 1st/15th.
+- [ ] **Sandbox for Windows games.** Windows malware running under Wine/Proton
+      can read the whole home folder. Run non-Steam Windows games in a sandbox
+      that only sees its own game folder.
+- [ ] **Transparent snapshots.** Each release publishes what changed, every
+      package version, and any known security issues still open (build on the
+      manifest CI already writes).
+- [ ] **Verified chain end to end.** Signed repo (above) plus signed ISO
+      checksums, so downloads can be verified from build to install.
+- [ ] **AppArmor on by default,** confining risky programs such as the browser.
+- [ ] **Kernel hardening that doesn't affect games:** hide kernel addresses,
+      restrict process inspection (ptrace), disable unprivileged BPF, etc.
+      Test each against games and anti-cheat before shipping.
+- [ ] **Privacy defaults:** encrypted DNS, Wi-Fi MAC address randomization,
+      optional full-disk encryption in the installer.
+
+## Game compatibility
+
+Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
+32-bit graphics drivers, GameMode, MangoHud, NTSync, CachyOS's game tweaks.
+
+- [ ] **umu-launcher.** Lets Lutris and Heroic run non-Steam games through
+      Proton plus the community's per-game fixes (protonfixes), so Epic, GOG
+      and other games get the same fixes Steam games do. Probably the biggest
+      compatibility win.
+- [ ] **Proton-CachyOS** as an extra compatibility tool in Steam (already in
+      the CachyOS repo we use).
+- [ ] **32-bit media codecs** (`lib32-gst-plugins-base`, `-good`) so cutscenes
+      in Windows games outside Steam don't play as black screens.
+- [ ] **Bigger shader caches** for Mesa and Nvidia, so games stutter less after
+      the first time an area loads.
+- [ ] **Windows fonts on request.** Some launchers and older games expect
+      Microsoft's fonts, which can't be shipped for licensing reasons; offer a
+      one-click per-game install through Winetricks.
+- [ ] **Verify CachyOS game tweaks are active** (memory-map limit, split-lock
+      setting, etc.) on a real install.
+
+## User experience
+
+- [ ] **Welcome app** on first boot: graphics driver status, how updates and
+      rollback work, update channel and notification settings.
+- [ ] **Graphical rollback assistant:** browse snapshots and restore one
+      without the boot menu or the terminal.
+- [ ] **Layout and theme choices at first boot** (in the welcome app): a few
+      ready-made Plasma layouts (Windows-like, macOS-like, minimal gaming) and
+      theme options. Most of the "make it mine" benefit of extra desktops, for
+      little extra testing.
+
 ## Later / optional
+
+- [ ] **More desktop editions (GNOME, COSMIC, Hyprland, ...).** Each edition is
+      its own ISO, defaults and Steam-session setup, and multiplies the testing
+      every snapshot needs. Add them one at a time, only once the KDE edition
+      and the testing routine are stable: GNOME first (mature, easiest),
+      COSMIC once it settles, Hyprland last (fast-moving and hand-configured,
+      hardest to ship tested defaults for).
 
 - [ ] **Xbox controller drivers (low priority).** PlayStation controllers and
       Xbox controllers over USB or Bluetooth already work through the kernel.
