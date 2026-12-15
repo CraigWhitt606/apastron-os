@@ -12,6 +12,25 @@ log()  { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[1;33m==> WARNING:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m==> ERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# Build machines only: let pacman wait out a slow archive.archlinux.org instead
+# of giving up after 10 seconds. Installed systems keep pacman's default.
+patient_conf() {
+    grep -q '^DisableDownloadTimeout' "$1" || sed -i '/^\[options\]/a DisableDownloadTimeout' "$1"
+}
+
+# Run a download command up to 4 times, waiting 90 s between tries, because
+# the Arch archive sometimes stops answering for a minute or two.
+with_retries() {
+    local attempt
+    for attempt in 1 2 3 4; do
+        "$@" && return 0
+        (( attempt < 4 )) || break
+        warn "download failed (attempt $attempt of 4); the archive may be slow. Retrying in 90 seconds"
+        sleep 90
+    done
+    die "download still failing after 4 attempts (archive.archlinux.org slow or down?). Re-run the job later."
+}
+
 # Print the packages in one or more package-set files (comments/blank lines stripped).
 read_sets() {
     local f

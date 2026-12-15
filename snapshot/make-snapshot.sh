@@ -78,9 +78,10 @@ Server = $(arch_archive_url "$ARCH_DATE")
 [multilib]
 Server = $(arch_archive_url "$ARCH_DATE")
 EOF
+patient_conf "$WORK/resolve.conf"
 RPAC=(pacman --config "$WORK/resolve.conf" --dbpath "$WORK/db" --noconfirm)
 mkdir -p "$WORK/db"
-"${RPAC[@]}" -Sy >/dev/null
+with_retries "${RPAC[@]}" -Sy >/dev/null
 
 # Sets are resolved separately: the two Nvidia stacks conflict with each other.
 SET_GROUPS=("system.txt postinstall.txt live.txt" "system.txt nvidia-open.txt" "system.txt nvidia-580xx.txt")
@@ -132,8 +133,8 @@ log "Downloading CachyOS packages"
 mkdir -p "$WORK/dl"
 while read -r url; do
     f="$WORK/dl/$(basename "$url")"
-    curl -fsSL --retry 3 -o "$f" "$url"
-    curl -fsSL --retry 3 -o "$f.sig" "$url.sig"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 20 -o "$f" "$url"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 20 -o "$f.sig" "$url.sig"
 done < "$WORK/cachyos-urls.txt"
 
 log "Verifying CachyOS signatures"
@@ -166,8 +167,9 @@ done
 log "Final resolve check against the finished repo"
 write_mirrorlists "$WORK/final-mirrors" "file://$OUT_DIR/repo" "$ARCH_DATE"
 write_pacman_conf "$WORK/final.conf" "$WORK/final-mirrors" unsigned
+patient_conf "$WORK/final.conf"
 FPAC=(pacman --config "$WORK/final.conf" --dbpath "$WORK/final-db" --noconfirm)
-mkdir -p "$WORK/final-db"; "${FPAC[@]}" -Sy >/dev/null
+mkdir -p "$WORK/final-db"; with_retries "${FPAC[@]}" -Sy >/dev/null
 : > "$WORK/final-resolved.txt"
 for group in "${SET_GROUPS[@]}"; do
     # shellcheck disable=SC2086

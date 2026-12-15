@@ -32,9 +32,10 @@ pacman-key --populate archlinux >/dev/null
 write_mirrorlists "$WORK/bootstrap-mirrors" "$REPO_URL" "$ARCH_DATE"
 write_pacman_conf "$WORK/bootstrap.conf" "$WORK/bootstrap-mirrors" unsigned
 sed -i 's/^SigLevel *=.*/SigLevel = Never/' "$WORK/bootstrap.conf"   # only to fetch the keyrings
+patient_conf "$WORK/bootstrap.conf"
 mkdir -p "$WORK/bootstrap-db" "$WORK/bootstrap-cache"
-pacman --config "$WORK/bootstrap.conf" --dbpath "$WORK/bootstrap-db" -Sy >/dev/null
-pacman --config "$WORK/bootstrap.conf" --dbpath "$WORK/bootstrap-db" \
+with_retries pacman --config "$WORK/bootstrap.conf" --dbpath "$WORK/bootstrap-db" -Sy >/dev/null
+with_retries pacman --config "$WORK/bootstrap.conf" --dbpath "$WORK/bootstrap-db" \
     --cachedir "$WORK/bootstrap-cache" -Sw --noconfirm cachyos-keyring "$DISTRO_ID-keyring" >/dev/null
 pacman -U --noconfirm "$WORK"/bootstrap-cache/*keyring*.pkg.tar.zst >/dev/null
 pacman-key --populate cachyos >/dev/null
@@ -76,15 +77,16 @@ echo "$SNAPSHOT_ID" > "$AR/var/lib/$DISTRO_ID/current-snapshot"
 # plus any dependencies the live system doesn't already have, as files on the ISO.
 log "Adding offline packages for the installer"
 OFF="$AR/opt/$DISTRO_ID/offline"; mkdir -p "$OFF" "$WORK/off-db"
+patient_conf "$PROFILE/pacman.conf"
 OPAC=(pacman --config "$PROFILE/pacman.conf" --dbpath "$WORK/off-db" --noconfirm)
-"${OPAC[@]}" -Sy >/dev/null
+with_retries "${OPAC[@]}" -Sy >/dev/null
 mapfile -t iso_pkgs  < <(read_sets system.txt live.txt)
 mapfile -t post_pkgs < <(read_sets postinstall.txt)
 "${OPAC[@]}" -Sp --print-format '%n' "${iso_pkgs[@]}" | sort -u > "$WORK/iso-closure.txt"
 "${OPAC[@]}" -Sp --print-format '%n' "${iso_pkgs[@]}" "${post_pkgs[@]}" | sort -u > "$WORK/full-closure.txt"
 mapfile -t extra < <(comm -13 "$WORK/iso-closure.txt" "$WORK/full-closure.txt")
 (( ${#extra[@]} )) || die "postinstall packages resolved to nothing"
-"${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
+with_retries "${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
 log "  ${#extra[@]} offline package(s): ${extra[*]}"
 
 # --- Pre-download every package, retrying if the archive is slow --------------
@@ -92,7 +94,6 @@ log "  ${#extra[@]} offline package(s): ${extra[*]}"
 # failed download inside mkarchiso wastes the whole build, so fetch everything
 # into the host package cache first (mkarchiso reuses that cache), with retries.
 # Build-time only: stalled downloads wait instead of failing after 10 seconds.
-sed -i '/^\[options\]/a DisableDownloadTimeout' "$PROFILE/pacman.conf"
 log "Pre-downloading packages"
 mapfile -t all_pkgs < <(read_sets system.txt live.txt)
 mkdir -p "$WORK/dl-db"
