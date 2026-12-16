@@ -172,8 +172,24 @@ sed -e "s/^title.*/title    $DISTRO_NAME live, safe graphics (nomodeset)/" \
 
 # --- Build ------------------------------------------------------------------------
 log "Running mkarchiso"
-rm -rf "$OUT_DIR"; mkdir -p "$OUT_DIR"
-mkarchiso -v -w "$WORK/work" -o "$OUT_DIR" "$PROFILE"
+# mkarchiso downloads the package lists itself, so a minute-long outage at
+# archive.archlinux.org fails it even though every package is already cached.
+# Retry from a clean work folder (packages come from the cache, so it's quick).
+[[ "$WORK" == /tmp/iso.* ]] || die "unexpected work folder: $WORK"
+built=0
+for attempt in 1 2 3 4; do
+    rm -rf "$OUT_DIR"; mkdir -p "$OUT_DIR"
+    if mkarchiso -v -w "$WORK/work" -o "$OUT_DIR" "$PROFILE"; then
+        built=1; break
+    fi
+    (( attempt < 4 )) || break
+    warn "mkarchiso failed (attempt $attempt of 4); the Arch archive may be unreachable. Retrying in 2 minutes"
+    # Undo anything a failed run left mounted inside its work folder, then clear it.
+    findmnt -rn -o TARGET | grep "^$WORK/work/" | sort -r | xargs -r umount -l || true
+    rm -rf -- "$WORK/work"
+    sleep 120
+done
+(( built )) || die "mkarchiso failed 4 times (archive.archlinux.org unreachable?). Re-run the iso job later."
 
 # Every key program in the live system must find all its libraries. Catches a
 # package built against a different library version (e.g. the installer vs Boost)
