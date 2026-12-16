@@ -37,6 +37,13 @@ if ! grep -qE '^[0-9a-f]{32}$' /etc/machine-id 2>/dev/null; then
 fi
 
 # Snapshots and rollback need Btrfs. Say so loudly if the disk isn't.
+# Btrfs installs must mount @home etc. from /etc/fstab, or the user's home
+# folder is hidden at boot and logging in loops back to the login screen.
+if [[ "$(findmnt -no FSTYPE /)" == btrfs ]] && ! grep -Eq '^[^#].*[[:space:]]/home[[:space:]].*subvol=/?@home' /etc/fstab; then
+    log "ERROR: /etc/fstab has no entry mounting the @home subvolume at /home."
+    log "The installed system would not be able to log in. Stopping the install."
+    exit 1
+fi
 if [[ "$(findmnt -no FSTYPE /)" != btrfs ]]; then
     log "WARNING: root filesystem is $(findmnt -no FSTYPE /), not btrfs: snapshots and rollback are disabled"
 fi

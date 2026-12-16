@@ -7,10 +7,13 @@ Ideas and planned work, so nothing gets lost. Check items off as they land.
 Bundle these with whatever changes come out of testing ApastronOS in the VM:
 one commit, one snapshot.
 
-- [ ] **Update notifications.** A background check (e.g. daily) that shows a KDE
-      notification when a new stable snapshot is available, with an "Update"
-      button. `apastron-update --check` already does the checking; this needs a
-      systemd user timer plus the notification.
+- [ ] **Graphical updater with update notifications.** A tray icon and small
+      update window on top of `apastron-update` (idea from Nobara's updater):
+      a daily background check shows a KDE notification when a new snapshot is
+      available; the window shows what changes, runs the update with a progress
+      bar, and reports pacnew/warnings in plain language. `apastron-update
+      --check` already does the checking; this adds a systemd user timer, the
+      notification and the window.
 - [ ] **Firewall on by default.** Add `ufw` (the Plasma firewall settings page is
       already installed but has nothing behind it) and enable it with sensible
       defaults: block incoming, allow outgoing.
@@ -83,8 +86,19 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       the CachyOS repo we use).
 - [ ] **32-bit media codecs** (`lib32-gst-plugins-base`, `-good`) so cutscenes
       in Windows games outside Steam don't play as black screens.
-- [ ] **Bigger shader caches** for Mesa and Nvidia, so games stutter less after
-      the first time an area loads.
+- [x] **Bigger shader caches** for Nvidia and Mesa (12 GB each, Nvidia cleanup
+      off) in `/usr/lib/environment.d/50-apastron-shader-cache.conf`.
+- [ ] **More threads for Steam's shader processing.** Steam reads
+      `unShaderBackgroundProcessingThreads N` from `~/.steam/steam/steam_dev.cfg`.
+      Set N from the CPU's core count on first login, without pre-creating
+      Steam's folders (that could confuse Steam's own setup). Test in the VM first.
+- [ ] **Full CPU speed while shaders compile.** GameMode already boosts the CPU
+      during games, but not during Steam's pre-game shader step. Option: a
+      command-helper recipe or welcome-app tip to switch the Plasma power
+      profile to Performance.
+- [ ] **Fewer Nvidia/Mesa cache wipes.** Each driver update invalidates every
+      shader cache. Consider moving GPU drivers forward only when a snapshot
+      brings a real fix or new hardware support, not every two weeks.
 - [ ] **Windows fonts on request.** Some launchers and older games expect
       Microsoft's fonts, which can't be shipped for licensing reasons; offer a
       one-click per-game install through Winetricks.
@@ -95,12 +109,26 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 
 - [ ] **Welcome app** on first boot: graphics driver status, how updates and
       rollback work, update channel and notification settings.
+- [ ] **Command helper** (idea from Bazzite's `ujust`): one `apastron`
+      command with tested, named recipes for common tasks, e.g.
+      `apastron fix-desktop-layout`, `apastron setup-controllers`,
+      `apastron switch-channel testing`. Each recipe checks before it changes
+      anything and stops on errors, so users never paste risky commands.
 - [ ] **Graphical rollback assistant:** browse snapshots and restore one
       without the boot menu or the terminal.
 - [ ] **Layout and theme choices at first boot** (in the welcome app): a few
       ready-made Plasma layouts (Windows-like, macOS-like, minimal gaming) and
       theme options. Most of the "make it mine" benefit of extra desktops, for
       little extra testing.
+
+## Decided against
+
+- **OBS and streaming/creator tools preinstalled.** ApastronOS is for playing
+  games; anyone who streams can install OBS themselves.
+- **Async DXVK (gplasync) by default.** Hides shader stutter but has been
+  flagged by some anti-cheat systems. Users can pick it per game in ProtonPlus.
+- **Handheld features** (TDP, fan control, handheld controller daemons).
+  Desktop-only distro.
 
 ## Later / optional
 

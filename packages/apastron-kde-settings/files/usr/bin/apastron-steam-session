@@ -3,6 +3,13 @@
 # Per-user tweaks: put extra gamescope flags in ~/.config/apastron/gamescope-args
 # (e.g. "-W 2560 -H 1440 -r 165 --hdr-enabled").
 
+# Same shader cache settings as the desktop session (systemd's environment.d
+# isn't always applied to sessions started straight from the login screen).
+for f in /usr/lib/environment.d/50-apastron-shader-cache.conf \
+         "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/50-apastron-shader-cache.conf"; do
+    if [[ -r "$f" ]]; then set -a; . "$f"; set +a; fi
+done
+
 export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
 export STEAM_GAMESCOPE_VRR_SUPPORTED=1
 export STEAM_MULTIPLE_XWAYLANDS=1

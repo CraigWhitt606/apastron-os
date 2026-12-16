@@ -5,7 +5,7 @@
 pkgname=apastron-calamares
 _upstream=calamares
 pkgver=3.3.14
-pkgrel=2
+pkgrel=3
 pkgdesc="Calamares installer for the ApastronOS live ISO"
 arch=('x86_64')
 url="https://calamares.io"
@@ -32,6 +32,13 @@ prepare() {
     local f="$_upstream/src/modules/partition/core/PartUtils.cpp"
     sed -i 's/^\(\s*\)\*fsType = t;/\1type = t;/' "$f"
     grep -q '^\s*type = t;' "$f" || { echo "Btrfs-name patch did not apply"; return 1; }
+
+    # Same naming problem in the fstab step: it only recognises a lowercase
+    # "btrfs", so with kpmcore's "Btrfs" it wrote / alone and left out @home,
+    # @log and the other subvolumes (home folder missing -> login loop).
+    local fst="$_upstream/src/modules/fstab/main.py"
+    sed -i 's/if (partition\["fs"\] == "btrfs"/if (partition["fs"].lower() == "btrfs"/' "$fst"
+    grep -q 'if (partition\["fs"\].lower() == "btrfs"' "$fst" || { echo "fstab Btrfs patch did not apply"; return 1; }
 }
 
 build() {
