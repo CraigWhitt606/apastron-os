@@ -14,7 +14,7 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
     "applications:steam.desktop",
     "applications:net.lutris.Lutris.desktop",
-    "applications:heroic.desktop",
+    "applications:com.heroicgameslauncher.hgl.desktop",
     "applications:firefox.desktop",
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop"

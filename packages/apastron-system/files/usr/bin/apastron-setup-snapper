@@ -29,6 +29,12 @@ if ! "${SNAPPER[@]}" -c root list --columns description 2>/dev/null | grep -q 'F
     "${SNAPPER[@]}" -c root create --userdata important=yes -d "Fresh install"
 fi
 
+# The boot-menu service only reacts to snapshots made while it runs, so it never
+# sees this first one. Write it into the Limine menu now.
+if command -v limine-snapper-sync >/dev/null; then
+    limine-snapper-sync || echo "note: could not add snapshots to the boot menu yet (they'll be added on next boot)"
+fi
+
 systemctl enable snapper-cleanup.timer
 # The unit name has differed between limine-snapper-sync versions: enable whichever exists.
 for unit in limine-snapper-sync.service limine-snapper-watcher.service; do

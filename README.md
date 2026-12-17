@@ -109,4 +109,3 @@ These details couldn't be confirmed without building on Arch. Each one fails lou
 - **Limine tooling:** `apastron-postinstall` probes for `limine-mkinitcpio` / `limine-update` and falls back to writing `limine.conf` itself. Check the `/etc/default/limine` keys against the installed `limine-mkinitcpio-hook`, and confirm snapshots appear in the boot menu.
 - **CachyOS signing key:** `CACHYOS_KEY_ID` in `config.env`. The snapshot fails with the actual key fingerprint if it's different.
 - **Arch Linux Archive:** fine while developing and for a small user base. If you grow, point `ARCH_ARCHIVE_URL` at your own mirror snapshot to avoid loading the archive.
-- **Panel pin for Heroic:** assumes `heroic.desktop` in the panel layout JS. Adjust it if the launcher icon doesn't show up.

@@ -96,6 +96,8 @@ TARGET_OS_NAME="$DISTRO_NAME"
 ESP_PATH="/boot"
 KERNEL_CMDLINE[default]="$(cat /etc/kernel/cmdline)"
 MAX_SNAPSHOT_ENTRIES=8
+# Regular kernel first (selected by default), LTS rescue kernel second.
+BOOT_ORDER="*, *lts, *fallback, Snapshots"
 EOF
 # Standard initramfs images first (in /boot, where the fallback entries point).
 # This must run before the Limine helper is installed: afterwards, plain
@@ -120,6 +122,23 @@ esp_part="$(cat "/sys/class/block/$(basename "$esp_src")/partition")"
 efibootmgr --create --disk "$esp_disk" --part "$esp_part" \
     --label "$DISTRO_NAME" --loader '\EFI\limine\BOOTX64.EFI' >/dev/null \
     || log "could not create EFI boot entry (fallback path still works)"
+
+# Booting a snapshot from the Limine menu mounts it read-only, and the login
+# screen can't start on a read-only system. limine-mkinitcpio-hook ships an
+# overlay hook that makes the booted snapshot temporarily writable (changes are
+# thrown away at shutdown). Use the variant matching the initramfs style.
+if [[ "$(findmnt -no FSTYPE /)" == btrfs ]]; then
+    hooks_line="$(grep -h '^HOOKS' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | tail -n1)"
+    if [[ " $hooks_line " == *[\(\ ]systemd[\ \)]* ]]; then overlay=sd-btrfs-overlayfs; else overlay=btrfs-overlayfs; fi
+    if [[ -e "/usr/lib/initcpio/install/$overlay" ]]; then
+        mkdir -p /etc/mkinitcpio.conf.d
+        printf '# Written by apastron-postinstall: lets snapshots boot to the desktop.\nHOOKS+=(%s)\n' "$overlay" \
+            > /etc/mkinitcpio.conf.d/90-apastron-snapshot-overlay.conf
+        log "snapshot boot overlay: $overlay"
+    else
+        log "WARNING: $overlay hook not found; snapshots will boot without a desktop"
+    fi
+fi
 
 if command -v limine-mkinitcpio >/dev/null; then
     limine-mkinitcpio </dev/null || log "limine-mkinitcpio reported errors"
