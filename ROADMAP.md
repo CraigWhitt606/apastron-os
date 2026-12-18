@@ -7,13 +7,33 @@ Ideas and planned work, so nothing gets lost. Check items off as they land.
 Bundle these with whatever changes come out of testing ApastronOS in the VM:
 one commit, one snapshot.
 
-- [ ] **Graphical updater with update notifications.** A tray icon and small
-      update window on top of `apastron-update` (idea from Nobara's updater):
-      a daily background check shows a KDE notification when a new snapshot is
-      available; the window shows what changes, runs the update with a progress
-      bar, and reports pacnew/warnings in plain language. `apastron-update
-      --check` already does the checking; this adds a systemd user timer, the
-      notification and the window.
+- [ ] **Graphical updater with update notifications** (idea from Nobara's
+      updater). Design: [`docs/design/updater/`](docs/design/updater/).
+      A tray icon, a one-time notification and a small updater window on top
+      of `apastron-update` (which already does the checking and updating):
+
+      - **Tray icon:** the small logo with a corner badge for its state. Plain
+        logo when up to date (hidden in the tray overflow by default), teal
+        arrow when an update is ready, spinning ring while updating, amber
+        badge when something needs attention (pacnew file, failed download).
+      - **Notification:** shown once when a new snapshot is ready, with
+        "Update now" and "Later", and a note that a restore point is made
+        first. A systemd user timer runs `apastron-update --check` daily.
+      - **Updater window** (opened from the tray icon or "Update now"), three
+        stages:
+        1. *Ready:* snapshot date, notable changes in plain language (Nvidia
+           driver, KDE version, Steam/Proton, package count), download size,
+           time estimate, whether a restart is needed.
+        2. *Updating:* progress bar and steps: restore point created,
+           downloading, installing packages, checking graphics drivers (the
+           Nvidia module gate, shown so people see it's handled).
+        3. *Done:* restart prompt, one line on how to roll back from the
+           boot menu's Snapshots list, and a gentle note for settings files
+           that have a new version (yours is always kept).
+
+      ![Tray icon states and notification](docs/design/updater/tray-and-notification.png)
+
+      ![Updater window: ready, updating, done](docs/design/updater/updater-window.png)
 - [ ] **Firewall on by default.** Add `ufw` (the Plasma firewall settings page is
       already installed but has nothing behind it) and enable it with sensible
       defaults: block incoming, allow outgoing.
