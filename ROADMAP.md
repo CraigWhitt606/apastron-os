@@ -108,6 +108,11 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       in Windows games outside Steam don't play as black screens.
 - [x] **Bigger shader caches** for Nvidia and Mesa (12 GB each, Nvidia cleanup
       off) in `/usr/lib/environment.d/50-apastron-shader-cache.conf`.
+- [x] **No popping or crackling in game audio.** Larger minimum audio buffer
+      for Proton/Wine games (`pipewire-pulse.conf.d/50-apastron-gaming.conf`)
+      and audio outputs kept awake (`wireplumber.conf.d/50-apastron-no-suspend.conf`),
+      which also stops USB headsets and DACs from being power-saved. Still to
+      confirm on real hardware with a USB headset (HyperX Cloud III).
 - [ ] **More threads for Steam's shader processing.** Steam reads
       `unShaderBackgroundProcessingThreads N` from `~/.steam/steam/steam_dev.cfg`.
       Set N from the CPU's core count on first login, without pre-creating
