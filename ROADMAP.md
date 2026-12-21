@@ -141,11 +141,12 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 
 - [ ] **Welcome app** on first boot: graphics driver status, how updates and
       rollback work, update channel and notification settings.
-- [ ] **Command helper** (idea from Bazzite's `ujust`): one `apastron`
-      command with tested, named recipes for common tasks, e.g.
-      `apastron fix-desktop-layout`, `apastron setup-controllers`,
-      `apastron switch-channel testing`. Each recipe checks before it changes
-      anything and stops on errors, so users never paste risky commands.
+- [x] **Command helper** (idea from Bazzite's `ujust`): the `apastron` command,
+      with `status`, `update`, `theme`, `fix-desktop-layout` (with `--undo`)
+      and `report`. Each recipe says what it will do, asks first, backs up what
+      it replaces and stops on errors. Still to confirm in the VM.
+- [ ] **More `apastron` recipes:** `setup-controllers` (once the Xbox drivers
+      are decided), performance mode while shaders compile.
 - [ ] **Graphical rollback assistant:** browse snapshots and restore one
       without the boot menu or the terminal.
 - [ ] **Pick your colors on first login** (first step of the welcome app):

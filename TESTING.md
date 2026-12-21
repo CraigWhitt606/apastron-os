@@ -16,6 +16,10 @@ qemu-system-x86_64 -enable-kvm -m 8G -smp 4 -cpu host \
 - [ ] Install completes. After reboot, the Limine menu shows **both kernels**
 - [ ] `snapper list` shows the "Fresh install" snapshot
 - [ ] Install a package. A pre/post snapshot pair appears and shows in the Limine menu
+- [ ] The boot menu shows the Nebula theme and starts **linux-cachyos** by itself after 5 seconds
+- [ ] `apastron status` looks right. `apastron theme soft` changes the desktop **and the taskbar**; try all three
+- [ ] Move the panel, run `apastron fix-desktop-layout`, then `apastron fix-desktop-layout --undo`
+- [ ] `apastron report` saves a file, and no names or addresses are left in it
 - [ ] Boot the LTS kernel entry, then boot a snapshot entry. Both reach the desktop.
 
 ## 2. Hardware matrix (every snapshot that changes the kernel, Nvidia, Mesa or Plasma)

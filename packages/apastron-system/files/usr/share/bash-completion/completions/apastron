@@ -1,0 +1,9 @@
+_apastron() {
+    local cur=${COMP_WORDS[COMP_CWORD]} words=""
+    if (( COMP_CWORD == 1 )); then words="status update theme fix-desktop-layout report help"
+    else case ${COMP_WORDS[1]} in
+        theme) words="deep soft dusk" ;; fix-desktop-layout) words="--undo" ;; esac
+    fi
+    mapfile -t COMPREPLY < <(compgen -W "$words" -- "$cur")
+}
+complete -F _apastron apastron
