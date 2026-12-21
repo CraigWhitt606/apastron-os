@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Gives the Limine boot menu the ApastronOS look (Nebula Deep) and selects the
+# regular kernel by default. Only adds settings at the top of limine.conf; the
+# boot entries themselves are never touched, and nothing is written unless they
+# come out identical. Runs once: later edits to the block are left alone.
+set -euo pipefail
+conf="${LIMINE_CONF:-/boot/limine.conf}"
+art="${BOOT_ART:-/usr/share/apastron/branding/boot-background.jpg}"
+mark='# ApastronOS boot menu theme'
+
+[[ -f $conf ]] || exit 0
+grep -qE '^[[:space:]]*/' "$conf" || exit 0       # no boot entries: not ours to touch
+grep -qF "$mark" "$conf" && exit 0
+
+# The first bootable line. In the usual layout entry 1 is the "ApastronOS"
+# folder, which can't boot by itself, and entry 2 is the regular kernel.
+first_two="$(grep -E '^[[:space:]]*/' "$conf" | head -n2)"
+if sed -n 2p <<<"$first_two" | grep -qE '^[[:space:]]*//'; then default=2; else default=1; fi
+
+cp -f "$art" "$(dirname "$conf")/apastron-boot.jpg" 2>/dev/null || true
+
+settings=(
+    "timeout: 5"
+    "default_entry: $default"
+    "wallpaper: boot():/apastron-boot.jpg"
+    "wallpaper_style: stretched"
+    "interface_branding: ApastronOS"
+    "interface_branding_colour: FF6FA8"
+    "interface_help_colour: 9A86C8"
+    "interface_help_colour_bright: 45E0C8"
+    "term_palette: 140C26;FF7A7A;45E0C8;FFC46B;9A86C8;FF6FA8;45E0C8;EEE8FF"
+    "term_palette_bright: 5A3E8C;FF7A7A;45E0C8;FFC46B;B9A8E6;FF6FA8;45E0C8;FFFFFF"
+    "term_background: 60140C26"
+    "term_margin: 0"
+    "term_margin_gradient: 0"
+    "term_foreground: EEE8FF"
+    "term_background_bright: 5A3E8C"
+    "term_foreground_bright: FFFFFF"
+)
+tmp="$(mktemp "$conf.XXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
+{
+    echo "$mark"
+    for s in "${settings[@]}"; do
+        # Respect anything already set in the file.
+        grep -qiE "^[[:space:]]*${s%%:*}[[:space:]]*:" "$conf" || echo "$s"
+    done
+    echo
+    cat "$conf"
+} > "$tmp"
+# Safety check: the original file must still be there, whole, at the end.
+cmp -s "$conf" <(tail -c "$(stat -c %s "$conf")" "$tmp") || { echo "boot menu theme: check failed, nothing changed" >&2; exit 1; }
+chmod --reference="$conf" "$tmp" 2>/dev/null || true
+sync "$tmp"
+mv -f "$tmp" "$conf"
+echo "boot menu theme applied"

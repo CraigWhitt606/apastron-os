@@ -56,7 +56,13 @@ one commit, one snapshot.
 - [x] **Nebula color schemes.** Three Plasma schemes: Nebula Deep (default),
       Nebula Soft and Nebula Dusk, in System Settings → Colors. The panel
       follows the chosen scheme. Still to confirm in the VM.
-- [ ] **Boot menu colors.** Theme the Limine menu to match.
+- [x] **Boot menu theme.** Nebula Deep colors and a starfield behind the Limine
+      menu, and the regular kernel selected and started after 5 seconds
+      (before, the menu waited on the "ApastronOS" folder). Tested with Limine
+      12.12 in an emulator; still to confirm in the VM.
+
+      ![Boot menu](docs/design/boot-menu.png)
+
 - [ ] **Login screen theme.** The SDDM Breeze theme shows our wallpaper; a
       matching custom theme could come later.
 

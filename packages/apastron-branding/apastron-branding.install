@@ -6,4 +6,7 @@ post_install() {
 }
 post_upgrade() {
     post_install
+    # Existing installs get the boot menu theme once (new ones: the installer).
+    /usr/lib/apastron/theme-boot-menu || true
+    return 0
 }

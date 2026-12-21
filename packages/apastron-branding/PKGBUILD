@@ -15,7 +15,7 @@ backup=('usr/share/sddm/themes/breeze/theme.conf.user'
 
 package() {
     cp -a "$startdir/files/." "$pkgdir/"
-    chmod 755 "$pkgdir/usr/lib/apastron/brand-os-release"
+    chmod 755 "$pkgdir/usr/lib/apastron/brand-os-release" "$pkgdir/usr/lib/apastron/theme-boot-menu"
     find "$pkgdir/usr/share" -type f -exec chmod 644 {} +
     find "$pkgdir" -type d -exec chmod 755 {} +
 }

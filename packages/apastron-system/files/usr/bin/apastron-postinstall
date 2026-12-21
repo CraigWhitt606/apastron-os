@@ -165,6 +165,10 @@ fi
 log "configuring snapper"
 apastron-setup-snapper || log "snapper setup failed (system will still boot)"
 
+# Boot menu look, and the regular kernel selected by default. Done last, once
+# every tool that writes limine.conf has finished.
+/usr/lib/apastron/theme-boot-menu || log "boot menu theme skipped (menu still works)"
+
 # 8. Services -----------------------------------------------------------------------
 systemctl enable NetworkManager.service bluetooth.service sddm.service fstrim.timer 2>/dev/null || true
 systemctl enable vboxservice.service 2>/dev/null || true   # only runs inside VirtualBox
