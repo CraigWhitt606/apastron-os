@@ -178,7 +178,15 @@ fi
 # --- 6. Gate: the finished repo + Arch archive must resolve every set -------
 log "Final resolve check against the finished repo"
 write_mirrorlists "$WORK/final-mirrors" "file://$OUT_DIR/repo" "$ARCH_DATE"
-write_pacman_conf "$WORK/final.conf" "$WORK/final-mirrors" unsigned
+if [[ "$SIGNED" == signed ]]; then
+    # Trust our key the way an installed system does, then check the repo with
+    # the same strict signature rules those systems use.
+    install -Dm644 "$kr/$DISTRO_ID.gpg"     "/usr/share/pacman/keyrings/$DISTRO_ID.gpg"
+    install -Dm644 "$kr/$DISTRO_ID-trusted" "/usr/share/pacman/keyrings/$DISTRO_ID-trusted"
+    pacman-key --init >/dev/null 2>&1 || true
+    pacman-key --populate "$DISTRO_ID" >/dev/null 2>&1 || die "could not trust our own signing key"
+fi
+write_pacman_conf "$WORK/final.conf" "$WORK/final-mirrors" "$SIGNED"
 patient_conf "$WORK/final.conf"
 FPAC=(pacman --config "$WORK/final.conf" --dbpath "$WORK/final-db" --noconfirm)
 mkdir -p "$WORK/final-db"; with_retries "${FPAC[@]}" -Sy >/dev/null

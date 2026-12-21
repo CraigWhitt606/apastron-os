@@ -25,10 +25,10 @@ with_retries() {
     for attempt in 1 2 3 4; do
         "$@" && return 0
         (( attempt < 4 )) || break
-        warn "download failed (attempt $attempt of 4); the archive may be slow. Retrying in 90 seconds"
+        warn "download failed (attempt $attempt of 4), see the error above. Retrying in 90 seconds in case a server is slow"
         sleep 90
     done
-    die "download still failing after 4 attempts (archive.archlinux.org slow or down?). Re-run the job later."
+    die "still failing after 4 attempts. If the errors above are timeouts, a server is slow or down: re-run the job later."
 }
 
 # Print the packages in one or more package-set files (comments/blank lines stripped).
