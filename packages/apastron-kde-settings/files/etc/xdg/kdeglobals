@@ -1,6 +1,6 @@
 # ApastronOS system-wide KDE defaults (users' own settings override these)
 [General]
-ColorScheme=BreezeDark
+ColorScheme=ApastronNebulaDeep
 
 [KDE]
 LookAndFeelPackage=org.apastron.desktop

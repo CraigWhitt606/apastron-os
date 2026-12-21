@@ -53,8 +53,9 @@ one commit, one snapshot.
       used for the login and lock screens), chosen in Desktop and Wallpaper settings.
 - [ ] **GitHub social preview.** Upload `docs/logo/social-preview.png` in the
       repo's Settings → General → Social preview.
-- [ ] **Nebula color scheme.** A Plasma color scheme and accent color to match
-      the logo, replacing stock Breeze Dark (see the desktop-look notes doc).
+- [x] **Nebula color schemes.** Three Plasma schemes: Nebula Deep (default),
+      Nebula Soft and Nebula Dusk, in System Settings → Colors. The panel
+      follows the chosen scheme. Still to confirm in the VM.
 - [ ] **Boot menu colors.** Theme the Limine menu to match.
 - [ ] **Login screen theme.** The SDDM Breeze theme shows our wallpaper; a
       matching custom theme could come later.
@@ -141,6 +142,12 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       anything and stops on errors, so users never paste risky commands.
 - [ ] **Graphical rollback assistant:** browse snapshots and restore one
       without the boot menu or the terminal.
+- [ ] **Pick your colors on first login** (first step of the welcome app):
+      preview cards for Nebula Deep, Soft and Dusk. Clicking one applies it
+      right away (`plasma-apply-colorscheme`), with the note "You can change
+      this anytime in System Settings → Colors". Done at first login rather
+      than in the installer so people see the real result, and each user
+      account gets its own choice.
 - [ ] **Layout and theme choices at first boot** (in the welcome app): a few
       ready-made Plasma layouts (Windows-like, macOS-like, minimal gaming) and
       theme options. Most of the "make it mine" benefit of extra desktops, for
