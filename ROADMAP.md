@@ -139,8 +139,26 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 
 ## User experience
 
-- [ ] **Welcome app** on first boot: graphics driver status, how updates and
-      rollback work, update channel and notification settings.
+- [ ] **Welcome app** on first login. Design:
+      [`docs/design/welcome/`](docs/design/welcome/). Four short screens, with
+      "Skip setup" on the first, and reopenable from the app menu:
+      1. *Welcome.*
+      2. *Pick your colors:* Nebula Deep, Soft or Dusk, applied on click.
+      3. *Graphics card:* the card, driver, Vulkan and backup kernel, using the
+         same checks as `apastron status`. Needs a second version for when the
+         driver isn't working, saying what's wrong and what to do.
+      4. *Updates you can undo:* restore point, update, how to go back, and a
+         switch for update notifications.
+
+      ![Welcome](docs/design/welcome/1-welcome.png)
+      ![Pick your colors](docs/design/welcome/2-colors.png)
+      ![Graphics card](docs/design/welcome/3-graphics.png)
+      ![Updates](docs/design/welcome/4-updates.png)
+- [ ] **Make "keep this snapshot" easy.** Starting an older snapshot from the
+      boot menu is temporary: system changes made in it are lost at restart, and
+      the normal entry still starts the newer system. Check in the VM what
+      limine-snapper-sync offers for restoring one for good, then make it a
+      clear choice (also as an `apastron` recipe).
 - [x] **Command helper** (idea from Bazzite's `ujust`): the `apastron` command,
       with `status`, `update`, `theme`, `fix-desktop-layout` (with `--undo`)
       and `report`. Each recipe says what it will do, asks first, backs up what
@@ -149,12 +167,6 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       are decided), performance mode while shaders compile.
 - [ ] **Graphical rollback assistant:** browse snapshots and restore one
       without the boot menu or the terminal.
-- [ ] **Pick your colors on first login** (first step of the welcome app):
-      preview cards for Nebula Deep, Soft and Dusk. Clicking one applies it
-      right away (`plasma-apply-colorscheme`), with the note "You can change
-      this anytime in System Settings → Colors". Done at first login rather
-      than in the installer so people see the real result, and each user
-      account gets its own choice.
 - [ ] **Layout and theme choices at first boot** (in the welcome app): a few
       ready-made Plasma layouts (Windows-like, macOS-like, minimal gaming) and
       theme options. Most of the "make it mine" benefit of extra desktops, for
