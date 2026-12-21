@@ -163,6 +163,18 @@ for l in "$OUT_DIR"/repo/*; do
     [[ -L "$l" ]] && cp --remove-destination "$(readlink -f "$l")" "$l"
 done
 
+if [[ "$SIGNED" == signed ]]; then
+    # repo-add only warns if signing fails, and installed systems refuse anything
+    # unsigned: check the package list, and that every package has a signature.
+    fpr="$(gpg --batch --with-colons --fingerprint "$GPG_KEY_ID" | awk -F: '/^fpr/ && !d {print $10; d=1}')"
+    for f in "$DISTRO_ID.db" "$DISTRO_ID.files"; do
+        st="$(gpg --batch --status-fd 1 --verify "$OUT_DIR/repo/$f.sig" "$OUT_DIR/repo/$f" 2>/dev/null || true)"
+        [[ "$st" == *VALIDSIG*"$fpr"* ]] || die "$f isn't signed by our key"
+    done
+    for f in "$OUT_DIR"/repo/*.pkg.tar.zst; do [[ -s "$f.sig" ]] || die "$(basename "$f") has no signature"; done
+    log "Everything is signed (key $fpr)"
+fi
+
 # --- 6. Gate: the finished repo + Arch archive must resolve every set -------
 log "Final resolve check against the finished repo"
 write_mirrorlists "$WORK/final-mirrors" "file://$OUT_DIR/repo" "$ARCH_DATE"

@@ -75,12 +75,11 @@ ci/build-iso.sh             builds the ISO from a published snapshot
 ## Getting started
 
 1. **Create a GitHub repo** and push this project. Under Settings → Actions → General → Workflow permissions, choose **Read and write**.
-2. **Make a signing key** (recommended; unsigned works for testing):
+2. **Make a signing key** (recommended; unsigned works for testing). Log in with `gh auth login`, then:
    ```bash
-   gpg --quick-gen-key "ApastronOS Repo <you@example.com>" ed25519 sign never
-   gpg --armor --export-secret-keys <KEYID>   # → secret GPG_PRIVATE_KEY
+   bash tools/signing-key
    ```
-   Add secrets `GPG_PRIVATE_KEY` and `GPG_KEY_ID`.
+   It creates the key, saves a locked backup, and gives GitHub only the signing part (secrets `GPG_PRIVATE_KEY` and `GPG_KEY_ID`). Keep the backup and its passphrase in separate places. `--check FILE` tests a backup and `--restore FILE` sends GitHub its part again. For a fork, set `APASTRON_REPO=owner/repo`.
 3. **Run the `snapshot` workflow** manually (Actions → snapshot → Run). It publishes `snapshot-YYYYMMDD` with the repo and the ISO, and points the `testing` channel at it.
 4. **Test it**, first in a VM, then on real hardware ([TESTING.md](TESTING.md)).
 5. **Run `promote`** with that snapshot id. Stable users get it on their next `apastron-update`.

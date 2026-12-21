@@ -42,10 +42,12 @@ jobs:
       - name: Import signing key (optional)
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
         run: |
           if [ -n "$GPG_PRIVATE_KEY" ]; then
+            [ -n "$GPG_KEY_ID" ] || { echo "::error::GPG_KEY_ID secret is missing"; exit 1; }
             echo "$GPG_PRIVATE_KEY" | gpg --batch --import
-            echo "GPG_KEY_ID=${{ secrets.GPG_KEY_ID }}" >> "$GITHUB_ENV"
+            echo "GPG_KEY_ID=$GPG_KEY_ID" >> "$GITHUB_ENV"
           else
             echo "::warning::No GPG_PRIVATE_KEY secret: building an UNSIGNED snapshot (fine for testing, not for users)."
           fi

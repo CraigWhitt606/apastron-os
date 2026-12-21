@@ -68,8 +68,10 @@ one commit, one snapshot.
 
 ## Before anyone else installs ApastronOS
 
-- [ ] **Repo signing key.** Create the GPG key, add the `GPG_PRIVATE_KEY` and
-      `GPG_KEY_ID` secrets to GitHub (see README → Getting started).
+- [ ] **Repo signing key.** Run `bash tools/signing-key` once, then check that
+      the next snapshot log says "Everything is signed". Installs made before
+      the first signed snapshot don't know the key and can't update to it, so
+      reinstall the test VMs from the first signed ISO.
 - [ ] **First stable release.** Test a signed snapshot, then run the promote workflow.
 - [ ] **New default packages reach existing installs.** `apastron-update`
       only upgrades what's installed, so packages later added to

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# signing-key: create and look after the key that signs ApastronOS packages.
+#
+#   bash tools/signing-key                   create the key, back it up, give GitHub its part
+#   bash tools/signing-key --check FILE      test that a backup and its passphrase work
+#   bash tools/signing-key --restore FILE    send GitHub its part again from a backup
+#
+# There are two parts. The master key proves "this is ApastronOS" and only ever
+# lives in the locked backup file. The signing key signs packages; GitHub holds
+# it as a secret. If GitHub's part leaks, the master key can replace it.
+# Working files live in a private temporary folder that is removed at the end.
+set -euo pipefail
+umask 077
+
+REPO="${APASTRON_REPO:-CraigWhitt606/apastron-os}"
+NAME="ApastronOS Package Signing Key"
+BACKUP="$HOME/apastron-signing-key-backup.gpg"
+
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '  OK  %s\n' "$*"; }
+stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+
+for t in gpg gpgconf tar gh; do command -v "$t" >/dev/null || stop "'$t' is not installed. Run: sudo apt install gnupg tar gh"; done
+[[ $EUID -ne 0 ]] || stop "run this without sudo."
+[[ -t 0 ]] || stop "run this directly in a terminal."
+
+base="${XDG_RUNTIME_DIR:-/tmp}"; [[ -d "$base" && -w "$base" ]] || base=/tmp
+W="$(mktemp -d "$base/apsign.XXXXXX")"
+cleanup() {
+    local h
+    for h in master ci pub; do [[ -d "$W/$h" ]] && GNUPGHOME="$W/$h" gpgconf --kill all 2>/dev/null; done
+    # Only ever removes the private folder made above.
+    [[ "$W" == */apsign.?????? && -d "$W" ]] && rm -rf -- "$W"
+    return 0
+}
+trap cleanup EXIT
+mkdir "$W/master" "$W/ci" "$W/pub" "$W/bundle"
+
+unlock() { # file -> unpacked into $W/bundle, sets FPR
+    local p
+    [[ -f "$1" ]] || stop "there's no file at $1"
+    read -rsp "Backup passphrase: " p; echo
+    gpg --homedir "$W/pub" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+        --decrypt --output "$W/b.tar" "$1" 3<<<"$p" 2>/dev/null || stop "that passphrase doesn't open this backup (or the file is damaged)."
+    tar -C "$W/bundle" -xf "$W/b.tar"
+    gpg --homedir "$W/master" --batch --quiet --import "$W/bundle/master-secret.asc" 2>/dev/null || stop "the backup has no usable key in it."
+    FPR="$(fpr_of "$W/master")"
+    [[ -n "$FPR" && "$FPR" == "$(cat "$W/bundle/fingerprint.txt")" ]] || stop "the key in the backup doesn't match its fingerprint."
+}
+fpr_of() { gpg --homedir "$1" --batch --with-colons --list-secret-keys 2>/dev/null | awk -F: '/^fpr/ && !d {print $10; d=1}'; }
+
+make_ci_part() { # signing part only, then prove it signs and verifies
+    gpg --homedir "$W/master" --batch --armor --export-secret-subkeys "$FPR" > "$W/ci-secret.asc"
+    gpg --homedir "$W/master" --batch --export "$FPR" > "$W/public.gpg"
+    gpg --homedir "$W/ci" --batch --quiet --import "$W/ci-secret.asc" 2>/dev/null
+    gpg --homedir "$W/ci" --list-secret-keys 2>/dev/null | grep -q '^sec#' || stop "the master key would have been sent to GitHub. Nothing was sent."
+    echo test > "$W/t"; gpg --homedir "$W/ci" --batch --quiet --yes --local-user "$FPR" --detach-sign "$W/t"
+    gpg --homedir "$W/pub" --batch --quiet --import "$W/public.gpg" 2>/dev/null
+    gpg --homedir "$W/pub" --batch --status-fd 1 --verify "$W/t.sig" "$W/t" 2>/dev/null | grep -q "VALIDSIG.*$FPR" || stop "the test signature didn't check out. Nothing was sent."
+    ok "Signing works, and the master key is not part of what GitHub gets"
+}
+github_ready() {
+    gh auth status >/dev/null 2>&1 || stop "you're not logged in to GitHub. Run: gh auth login"
+    gh repo view "$REPO" >/dev/null 2>&1 || stop "can't reach $REPO on GitHub."
+    SECRETS="$(gh secret list --repo "$REPO" 2>/dev/null)" || stop "this GitHub login can't manage secrets for $REPO."
+}
+send() {
+    gh secret set GPG_PRIVATE_KEY --repo "$REPO" < "$W/ci-secret.asc" >/dev/null || stop "GitHub didn't accept the key. Your backup is fine; try --restore later."
+    printf %s "$FPR" | gh secret set GPG_KEY_ID --repo "$REPO" >/dev/null || stop "GitHub didn't accept the key ID. Your backup is fine; try --restore later."
+    ok "GitHub has the signing part"
+}
+
+case "${1:-}" in
+--check)
+    unlock "${2:?give the backup file}"; ok "The backup opens and the key inside is complete"
+    say "      Fingerprint: $FPR"; exit 0 ;;
+--restore)
+    github_ready; unlock "${2:?give the backup file}"; make_ci_part; send; exit 0 ;;
+"") ;;
+*) sed -n '2,12p' "$0"; exit 1 ;;
+esac
+
+github_ready
+! grep -q '^GPG_PRIVATE_KEY' <<<"$SECRETS" || stop "$REPO already has a signing key. Replacing it would break updates for existing installs."
+[[ ! -e "$BACKUP" ]] || stop "there's already a backup at $BACKUP. Move it somewhere safe first."
+
+say "This creates the ApastronOS signing key and a locked backup of it."
+say ""
+say "First, choose a passphrase for the backup. Five or six random words works well."
+say "Write it down now: nobody can recover it for you. Nothing shows as you type."
+say ""
+while :; do
+    read -rsp "Passphrase: " p1; echo
+    (( ${#p1} >= 16 )) || { say "Too short. Use at least 16 characters."; continue; }
+    read -rsp "Type it again: " p2; echo
+    [[ "$p1" == "$p2" ]] && break; say "Those didn't match. Try again."
+done
+say ""
+gpg --homedir "$W/master" --batch --quiet --pinentry-mode loopback --passphrase '' --quick-gen-key "$NAME" ed25519 cert never 2>/dev/null
+FPR="$(fpr_of "$W/master")"; [[ -n "$FPR" ]] || stop "the key couldn't be created."
+gpg --homedir "$W/master" --batch --quiet --pinentry-mode loopback --passphrase '' --quick-add-key "$FPR" ed25519 sign never 2>/dev/null
+ok "Key created"
+
+gpg --homedir "$W/master" --batch --armor --export-secret-keys "$FPR" > "$W/bundle/master-secret.asc"
+gpg --homedir "$W/master" --batch --armor --export "$FPR" > "$W/bundle/public.asc"
+cp "$W/master/openpgp-revocs.d/$FPR.rev" "$W/bundle/revocation-certificate.txt"
+printf '%s\n' "$FPR" > "$W/bundle/fingerprint.txt"
+tar -C "$W/bundle" -cf "$W/a.tar" .
+gpg --homedir "$W/pub" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+    --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 --output "$W/backup.gpg" "$W/a.tar" 3<<<"$p1"
+gpg --homedir "$W/pub" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$W/backup.gpg" 3<<<"$p1" 2>/dev/null \
+    | cmp -s - "$W/a.tar" || stop "the backup didn't read back correctly. Nothing was sent to GitHub."
+cp "$W/backup.gpg" "$BACKUP"; cmp -s "$W/backup.gpg" "$BACKUP" || stop "couldn't save the backup to $BACKUP"
+unset p1 p2
+ok "Locked backup saved and tested"
+
+make_ci_part
+send
+say ""
+say "Done. Two things left for you:"
+say "  1. Upload this file to Proton Drive:  $BACKUP"
+say "  2. Keep the passphrase somewhere else, not in Proton Drive."
+say ""
+say "Key fingerprint (public, fine to share): $FPR"
