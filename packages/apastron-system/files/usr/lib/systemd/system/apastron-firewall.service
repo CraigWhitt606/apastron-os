@@ -1,0 +1,13 @@
+[Unit]
+Description=ApastronOS firewall setup (once)
+After=ufw.service
+ConditionPathExists=!/run/archiso
+ConditionPathExists=!/var/lib/apastron/firewall-configured
+ConditionPathExists=/usr/bin/ufw
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apastron-firewall
+
+[Install]
+WantedBy=multi-user.target

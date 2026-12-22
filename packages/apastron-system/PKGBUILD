@@ -18,6 +18,11 @@ backup=('etc/apastron/apastron.conf')
 package() {
     cp -a "$startdir/files/." "$pkgdir/"
 
+    # Enabled by the package, so existing installs get it with an update too.
+    # (Made here because links don't survive being zipped.)
+    install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+    ln -s ../apastron-firewall.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/"
+
     # Driver package lists used by apastron-hwdetect (same files the snapshot froze).
     install -d "$pkgdir/usr/share/apastron/package-sets"
     install -m644 "$startdir"/package-sets/*.txt "$pkgdir/usr/share/apastron/package-sets/"

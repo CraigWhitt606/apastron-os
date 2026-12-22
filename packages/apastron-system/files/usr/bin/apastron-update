@@ -73,6 +73,31 @@ if [[ "$ACTION" == check ]]; then
     msg "Update available: $CURRENT -> $NEW  ($NOTES)"; exit 10
 fi
 
+# Packages ApastronOS installs by default, for this machine's graphics driver.
+SETS=/usr/share/apastron/package-sets
+default_packages() {
+    local f files=("$SETS/system.txt" "$SETS/postinstall.txt") branch
+    branch="$(sed -n 's/^NVIDIA_BRANCH=//p' /etc/apastron/gpu-profile 2>/dev/null | tr -d '"')" || true
+    [[ "$branch" == open || "$branch" == 580xx ]] && files+=("$SETS/nvidia-$branch.txt")
+    for f in "${files[@]}"; do [[ -r "$f" ]] && sed -e 's/#.*//' -e 's/[[:space:]]//g' "$f"; done | grep -v '^$' | sort -u || true
+}
+# pacman -Su only upgrades what's installed. Install what was ADDED to the
+# default list by this update. Anything that was already on the list and is
+# missing was removed by the user on purpose, so it's left alone.
+add_new_defaults() { # file with the list from before the update
+    local before="$1" pending="$STATE/pending-packages" added=()
+    mapfile -t added < <({ comm -13 "$before" <(default_packages); cat "$pending" 2>/dev/null; } | sort -u | grep -v '^$')
+    (( ${#added[@]} )) && mapfile -t added < <(pacman -T "${added[@]}")   # drops what's already there
+    if (( ! ${#added[@]} )); then rm -f "$pending"; return 0; fi
+    msg "New in ApastronOS since your last update: ${added[*]}"
+    if pacman -S --needed --noconfirm "${added[@]}"; then
+        rm -f "$pending"; msg "Added: ${added[*]}"
+    else
+        printf '%s\n' "${added[@]}" > "$pending"
+        warn "couldn't add them. Your update is fine; the next update will try again."
+    fi
+}
+
 [[ $EUID -eq 0 ]] || die "run with sudo"
 msg "Update available: snapshot $CURRENT -> $NEW (channel $CHANNEL)"
 msg "Release notes: $NOTES"
@@ -103,11 +128,16 @@ printf '# Managed by apastron-update. Do not edit.\nServer = %s/%s/$repo/os/$arc
 # Keyrings first, so packages signed with new keys verify.
 pacman -Sy --needed --noconfirm archlinux-keyring cachyos-keyring apastron-keyring || { restore; exit 1; }
 
+before="$(mktemp)"; trap 'rm -f -- "$before"' EXIT
+default_packages > "$before"
+
 pac_args=(-Su)
 (( ASSUME_YES )) && pac_args+=(--noconfirm)
 if ! pacman "${pac_args[@]}"; then
     restore; die "pacman failed. Nothing was changed by this tool beyond the pin, which is restored."
 fi
+
+add_new_defaults "$before"
 
 echo "$NEW" > "$CURRENT_FILE"
 msg "Now on snapshot $NEW."

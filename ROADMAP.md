@@ -34,9 +34,10 @@ one commit, one snapshot.
       ![Tray icon states and notification](docs/design/updater/tray-and-notification.png)
 
       ![Updater window: ready, updating, done](docs/design/updater/updater-window.png)
-- [ ] **Firewall on by default.** Add `ufw` (the Plasma firewall settings page is
-      already installed but has nothing behind it) and enable it with sensible
-      defaults: block incoming, allow outgoing.
+- [x] **Firewall on by default.** `ufw`: incoming blocked, outgoing allowed,
+      with Steam Remote Play and local game transfers open to the home network
+      only. Set up once on first start (`apastron-firewall`); an existing
+      firewall setup is left alone. Still to confirm in the VM.
 - [ ] **Firefox: decide regular or Flatpak.** Firefox is the most exposed program
       and gets frequent security fixes. The Flatpak version updates itself
       independently of the two-week snapshots; the regular package waits for the
@@ -51,32 +52,20 @@ one commit, one snapshot.
       fastfetch and `/etc/os-release`.
 - [x] **Wallpapers.** Five Nebula wallpapers (Nebula is the default; Orbit is
       used for the login and lock screens), chosen in Desktop and Wallpaper settings.
-- [ ] **GitHub social preview.** Upload `docs/logo/social-preview.png` in the
-      repo's Settings → General → Social preview.
-- [x] **Nebula color schemes.** Three Plasma schemes: Nebula Deep (default),
-      Nebula Soft and Nebula Dusk, in System Settings → Colors. The panel
-      follows the chosen scheme. Still to confirm in the VM.
-- [x] **Boot menu theme.** Nebula Deep colors and a starfield behind the Limine
-      menu, and the regular kernel selected and started after 5 seconds
-      (before, the menu waited on the "ApastronOS" folder). Tested with Limine
-      12.12 in an emulator; still to confirm in the VM.
-
-      ![Boot menu](docs/design/boot-menu.png)
-
+- [x] **GitHub social preview.** Uploaded.
 - [ ] **Login screen theme.** The SDDM Breeze theme shows our wallpaper; a
       matching custom theme could come later.
 
 ## Before anyone else installs ApastronOS
 
-- [ ] **Repo signing key.** Run `bash tools/signing-key` once, then check that
-      the next snapshot log says "Everything is signed". Installs made before
-      the first signed snapshot don't know the key and can't update to it, so
-      reinstall the test VMs from the first signed ISO.
+- [x] **Repo signing key.** Created with `tools/signing-key`; the first signed
+      snapshot was built on 2026-12-21 (UTC date may read 12-22). Installs made
+      before it don't know the key and can't update to it, so reinstall the
+      test VMs from a signed ISO.
 - [ ] **First stable release.** Test a signed snapshot, then run the promote workflow.
-- [ ] **New default packages reach existing installs.** `apastron-update`
-      only upgrades what's installed, so packages later added to
-      `system.txt` reach new installs only. Make the update tool also install
-      anything on the default list that's missing (and say what it added).
+- [x] **New default packages reach existing installs.** `apastron-update`
+      installs what was added to the default list since the last update and says
+      what it added. Default apps the user removed stay removed.
 - [ ] **Remove the "Not ready for use" warning** from the README.
 
 ## Security
@@ -107,21 +96,14 @@ Hardening that sets ApastronOS apart, without breaking games.
 Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 32-bit graphics drivers, GameMode, MangoHud, NTSync, CachyOS's game tweaks.
 
-- [ ] **umu-launcher.** Lets Lutris and Heroic run non-Steam games through
-      Proton plus the community's per-game fixes (protonfixes), so Epic, GOG
-      and other games get the same fixes Steam games do. Probably the biggest
-      compatibility win.
-- [ ] **Proton-CachyOS** as an extra compatibility tool in Steam (already in
-      the CachyOS repo we use).
-- [ ] **32-bit media codecs** (`lib32-gst-plugins-base`, `-good`) so cutscenes
-      in Windows games outside Steam don't play as black screens.
-- [x] **Bigger shader caches** for Nvidia and Mesa (12 GB each, Nvidia cleanup
-      off) in `/usr/lib/environment.d/50-apastron-shader-cache.conf`.
-- [x] **No popping or crackling in game audio.** Larger minimum audio buffer
-      for Proton/Wine games (`pipewire-pulse.conf.d/50-apastron-gaming.conf`)
-      and audio outputs kept awake (`wireplumber.conf.d/50-apastron-no-suspend.conf`),
-      which also stops USB headsets and DACs from being power-saved. Still to
-      confirm on real hardware with a USB headset (HyperX Cloud III).
+- [x] **umu-launcher.** Lets Lutris and Heroic run non-Steam games through
+      Proton plus the community's per-game fixes. Installed by default. Check on
+      a real install that both launchers pick it up.
+- [x] **Proton-CachyOS** as an optional extra (`sudo pacman -S proton-cachyos-slr`).
+      Not installed by default because it takes about 1.6 GB.
+- [x] **Video codecs for Wine games** (GStreamer base, good, bad, ugly, libav) so
+      cutscenes outside Steam don't play as black screens. 64-bit, because
+      Arch's Wine no longer uses 32-bit libraries.
 - [ ] **More threads for Steam's shader processing.** Steam reads
       `unShaderBackgroundProcessingThreads N` from `~/.steam/steam/steam_dev.cfg`.
       Set N from the CPU's core count on first login, without pre-creating

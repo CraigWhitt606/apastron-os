@@ -1,3 +1,6 @@
 # Extra CachyOS packages to freeze into each snapshot so users can install them
 # later (not installed by default). Arch packages don't need listing: the whole
 # Arch archive for the snapshot date is available.
+# Proton-CachyOS for Steam. About 1.6 GB installed, so it's opt-in:
+#   sudo pacman -S proton-cachyos-slr
+proton-cachyos-slr

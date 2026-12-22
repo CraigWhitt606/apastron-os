@@ -71,6 +71,7 @@ plasma-nm
 plasma-pa
 plasma-systemmonitor
 plasma-firewall
+ufw
 powerdevil
 bluedevil
 kscreen
@@ -107,6 +108,15 @@ gamemode
 lib32-gamemode
 wine
 winetricks
+# Non-Steam games (Lutris, Heroic) through Proton, with per-game fixes
+umu-launcher
+# Video codecs for Wine, so in-game movies aren't black screens. Arch's Wine
+# uses the regular 64-bit ones, also for 32-bit games.
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-plugins-ugly
+gst-libav
 
 ## Our own packages (built from packages/ in this repo)
 apastron-keyring

@@ -20,6 +20,8 @@ qemu-system-x86_64 -enable-kvm -m 8G -smp 4 -cpu host \
 - [ ] `apastron status` looks right. `apastron theme soft` changes the desktop **and the taskbar**; try all three
 - [ ] Move the panel, run `apastron fix-desktop-layout`, then `apastron fix-desktop-layout --undo`
 - [ ] `apastron report` saves a file, and no names or addresses are left in it
+- [ ] `sudo ufw status` says **active** and lists the Steam rules; Firefox and Steam still get online
+- [ ] A movie or cutscene plays in a non-Steam Windows game (Lutris or Heroic)
 - [ ] Boot the LTS kernel entry, then boot a snapshot entry. Both reach the desktop.
 
 ## 2. Hardware matrix (every snapshot that changes the kernel, Nvidia, Mesa or Plasma)

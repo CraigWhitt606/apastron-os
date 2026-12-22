@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# apastron-firewall: turn on the firewall with ApastronOS's defaults, once.
+# Run by apastron-firewall.service on the first start after ufw is installed.
+# If a firewall is already set up, it's left exactly as it is.
+set -euo pipefail
+STAMP="${STAMP:-/var/lib/apastron/firewall-configured}"
+RULES="${RULES:-/etc/ufw/user.rules}"
+log() { echo "apastron-firewall: $*"; }
+[[ $EUID -eq 0 ]] || { log "run with sudo" >&2; exit 1; }
+[[ -e "$STAMP" ]] && exit 0
+command -v ufw >/dev/null || exit 0
+
+mkdir -p "$(dirname "$STAMP")"
+done_() { echo "$1" > "$STAMP"; rm -f -- "$STAMP.started"; log "$1"; }
+if ufw status 2>/dev/null | grep -q '^Status: active'; then done_ "already active, left as is"; exit 0; fi
+# Rules without our "started" marker are the user's. With it, they're ours from
+# a setup that was interrupted, so carry on (ufw skips rules it already has).
+if [[ ! -e "$STAMP.started" ]] && grep -q '^### tuple' "$RULES" 2>/dev/null; then done_ "has your own rules, left as is"; exit 0; fi
+if systemctl is-active --quiet firewalld.service 2>/dev/null || systemctl is-active --quiet nftables.service 2>/dev/null; then
+    done_ "another firewall is running, left as is"; exit 0
+fi
+
+touch "$STAMP.started"
+ufw default deny incoming  >/dev/null
+ufw default allow outgoing >/dev/null
+# Steam Remote Play (UDP 27031-27036, TCP 27036-27037) and local network game
+# transfers (TCP 27040), only from private home-network addresses.
+steam_rules() {
+    ufw allow from "$1" to any port 27031:27036 proto udp comment 'Steam Remote Play (home network)' >/dev/null &&
+    ufw allow from "$1" to any port 27036,27037,27040 proto tcp comment 'Steam Remote Play and transfers (home network)' >/dev/null
+}
+for net in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do steam_rules "$net"; done
+steam_rules fe80::/10 2>/dev/null || log "IPv6 is off, so its Steam rules were skipped"
+ufw --force enable >/dev/null
+ufw status | grep -q '^Status: active' || { log "couldn't turn the firewall on; trying again next start" >&2; exit 1; }
+systemctl enable ufw.service >/dev/null 2>&1 || true
+done_ "on: incoming blocked, outgoing allowed"

@@ -139,6 +139,8 @@ cmd_status() {
     fs="$(findmnt -no FSTYPE / 2>/dev/null || echo unknown)"
     if [[ "$fs" == btrfs ]]; then row "Restore points" "on (choose one from the boot menu's Snapshots list)"
     else row "Restore points" "off (this drive uses $fs, not Btrfs)"; fi
+    if [[ "$(systemctl is-active ufw.service 2>/dev/null)" == active ]] && grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then row "Firewall" "on"
+    else row "Firewall" "${Y}off${N}"; fi
     avail="$(df -h --output=avail / 2>/dev/null | tail -n1 | tr -d ' ')"; row "Free space" "${avail:-unknown}"
     fails="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd' ' || true)"
     row "Services" "$([[ -n "$fails" ]] && echo "${Y}failed:${N} $fails" || echo "all running normally")"

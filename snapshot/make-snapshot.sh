@@ -85,7 +85,7 @@ with_retries "${RPAC[@]}" -Sy >/dev/null
 
 # Sets are resolved separately: the two Nvidia stacks conflict with each other.
 SET_GROUPS=("system.txt postinstall.txt live.txt" "system.txt nvidia-open.txt" "system.txt nvidia-580xx.txt")
-[[ -n "$(read_sets cachyos-extra.txt)" ]] && SET_GROUPS+=("cachyos-extra.txt")
+[[ -n "$(read_sets cachyos-extra.txt)" ]] && SET_GROUPS+=("system.txt cachyos-extra.txt")   # with system.txt, so "any Vulkan driver" means ours
 
 : > "$WORK/resolved.txt"
 for group in "${SET_GROUPS[@]}"; do
