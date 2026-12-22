@@ -23,11 +23,12 @@ CVE_URL = "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/{y}/
 MAX_RECORDS = 600
 MAX_AGE_YEARS = 3           # older entries are nearly always a version-numbering mix-up
 KERNELS = {"linux-cachyos": "Kernel", "linux-cachyos-lts": "Backup kernel (LTS)"}
-NVIDIA = {"nvidia-utils", "nvidia-580xx-utils"}
+# Several branches are maintained side by side: only compare within the same one.
+BRANCHED = {"nvidia-utils", "nvidia-580xx-utils", "openssl", "openssl-3", "mbedtls3"}
 
 # Arch package base -> Debian source name, where they differ.
 ALIASES = {
-    "avahi": "avahi", "dbus": "dbus", "fontconfig": "fontconfig", "freetype2": "freetype", "glib2": "glib2.0",
+    "freetype2": "freetype", "glib2": "glib2.0",
     "gnupg": "gnupg2", "gnutls": "gnutls28", "gst-libav": "gst-libav1.0", "gst-plugins-bad": "gst-plugins-bad1.0",
     "gst-plugins-base": "gst-plugins-base1.0", "gst-plugins-good": "gst-plugins-good1.0",
     "gst-plugins-ugly": "gst-plugins-ugly1.0", "gstreamer": "gstreamer1.0", "gtk3": "gtk+3.0",
@@ -37,7 +38,16 @@ ALIASES = {
     "python-requests": "requests", "python-idna": "python-idna", "sdl2": "libsdl2", "sdl3": "libsdl3",
     "sqlite": "sqlite3", "webkit2gtk-4.1": "webkit2gtk", "webkitgtk-6.0": "webkit2gtk",
     "wpa_supplicant": "wpa", "xorg-xwayland": "xwayland", "zstd": "libzstd", "fuse3": "fuse3", "p7zip": "7zip",
-    "libarchive": "libarchive", "gd": "libgd2", "libjxl": "jpeg-xl", "libcups": "cups", "tar": "tar",
+    "gd": "libgd2", "libjxl": "jpeg-xl",
+    "xz": "xz-utils", "gdk-pixbuf2": "gdk-pixbuf", "pango": "pango1.0", "libcap": "libcap2", "libnl": "libnl3",
+    "libtasn1": "libtasn1-6", "libusb": "libusb-1.0", "libnghttp2": "nghttp2", "libnghttp3": "nghttp3",
+    "libngtcp2": "ngtcp2", "graphite": "graphite2", "cyrus-sasl": "cyrus-sasl2", "libsasl": "cyrus-sasl2",
+    "libldap": "openldap", "smbclient": "samba", "lzo": "lzo2", "lm_sensors": "lm-sensors", "pcsclite": "pcsc-lite",
+    "procps-ng": "procps", "pcre": "pcre3", "openal": "openal-soft", "leptonica": "leptonlib", "xorg-xauth": "xauth",
+    "openssl-3": "openssl", "mbedtls3": "mbedtls", "python-lxml": "lxml", "python-pygments": "pygments",
+    "python-numpy": "numpy", "python-setuptools": "setuptools", "python-pycurl": "pycurl", "python-yaml": "pyyaml",
+    "python-dnspython": "dnspython", "python-fonttools": "fonttools", "python-cbor2": "cbor2",
+    "python-matplotlib": "matplotlib", "python-markdown-it-py": "markdown-it-py", "python-dbus": "dbus-python",
 }
 
 
@@ -46,7 +56,8 @@ def segments(v):
 
 
 def vercmp(a, b):
-    """Compare upstream versions the way pacman does (no epoch, no release)."""
+    """Compare upstream versions like pacman, except that a letter after the version only
+    means "older" for real pre-releases: 1.0rc1 < 1.0, but sudo 1.9.17p2 > 1.9.17."""
     if a == b:
         return 0
     x, y = segments(a), segments(b)
@@ -60,8 +71,9 @@ def vercmp(a, b):
     if len(x) == len(y):
         return 0
     longer, sign = (x, 1) if len(x) > len(y) else (y, -1)
-    # 1.0rc1 is older than 1.0, 1.0.1 is newer
-    return -sign if longer[min(len(x), len(y))].isalpha() else sign
+    extra = longer[min(len(x), len(y)):]
+    pre = extra[0].lower() in ("rc", "pre", "alpha", "beta", "dev") or (extra[0].lower() in ("a", "b") and len(extra) > 1)
+    return -sign if pre else sign
 
 
 def upstream(v):
@@ -70,7 +82,8 @@ def upstream(v):
     v = v.rsplit("-", 1)[0]
     if "really" in v:
         v = v.split("really", 1)[1]
-    return re.sub(r"\.r\d+\..*", "", re.split(r"[+~]", v)[0])   # 7.1.0.r9.g54d9411 -> 7.1.0
+    # Packager's marks, not part of the version: 7.1.0.r9.g54d9411 -> 7.1.0, 4.20.5.arch1 -> 4.20.5
+    return re.sub(r"\.r\d+\..*|[.-]?arch\d+$", "", re.split(r"[+~]", v)[0])
 
 
 def comparable(a, b):
@@ -93,7 +106,9 @@ def debian_name(base, version, debian):
     base = base.removeprefix("lib32-")
     if base == "python":
         base = "python" + ".".join(upstream(version).split(".")[:2])
-    for name in (ALIASES.get(base), base, base.lower()):
+    if base == "lua":
+        base = "lua" + ".".join(upstream(version).split(".")[:2])
+    for name in (ALIASES.get(base), base, base.lower(), "kf6-" + base):
         if name and name in debian:
             return name
     return None
@@ -183,6 +198,7 @@ def main():
         sys.exit("Debian's security data looks incomplete or outdated")
     exploited = {v["cveID"]: v["dateAdded"] for v in kev["vulnerabilities"]}
 
+    unmatched = []
     found, checked, seen = [], 0, set()          # one entry per (program, CVE)
     for name, version in sorted(ours.items()):
         if name not in avail or name.startswith("linux-"):
@@ -190,6 +206,7 @@ def main():
         base, now = avail[name]
         src = debian_name(base, version, debian)
         if not src:
+            unmatched.append(name)
             continue
         checked += 1
         mine, new = upstream(version), upstream(now)
@@ -200,7 +217,7 @@ def main():
                     or int(cve[4:8]) < today.year - MAX_AGE_YEARS or fixed == "0" \
                     or sid.get("urgency") == "unimportant" or not comparable(mine, fixed):
                 continue
-            if name in NVIDIA and mine.split(".")[0] != fixed.split(".")[0]:
+            if name in BRANCHED and mine.split(".")[0] != fixed.split(".")[0]:
                 continue                        # another driver branch says nothing about ours
             if vercmp(mine, fixed) < 0 and (src, mine, cve) not in seen:
                 seen.add((src, mine, cve))
@@ -243,6 +260,7 @@ def main():
     if unclear:
         print("no usable version list for: " + ", ".join(sorted(set(unclear))), file=sys.stderr)
 
+    print(f"not in Debian's list under a name we know ({len(unmatched)}): " + " ".join(unmatched), file=sys.stderr)
     result = dict(date=a.today, checked=checked, packages=len(ours), problems=found)
     Path(a.out).write_text(json.dumps(result, indent=1))
     Path(a.markdown).write_text(markdown(result))
