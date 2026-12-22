@@ -10,7 +10,7 @@
 *Furthest from what breaks.*
 
 > ⚠️ **Not ready for use.** ApastronOS is in early development. Current builds are
-> unsigned test snapshots for the developer's own testing. Don't install them on
+> test snapshots for the developer's own testing. Don't install them on
 > anything you care about.
 
 Planned work and ideas are tracked in [ROADMAP.md](ROADMAP.md).
@@ -52,7 +52,20 @@ It runs again at every boot, so swapping your graphics card just works (one extr
 - **Lean package set:** no Discover (it would bypass the snapshot pipeline), and Baloo file indexing is off.
 - **Tearing allowed for fullscreen games** that ask for it, for the lowest latency.
 - **Login screen:** a Wayland SDDM greeter, plus a **Steam Big Picture** (Gamescope) session option.
-- **Preinstalled:** Steam, Lutris, Heroic, ProtonPlus, MangoHud and GameMode.
+- **Preinstalled:** Steam, Lutris, Heroic, ProtonPlus, umu-launcher, MangoHud and GameMode.
+- **Three color schemes:** Nebula Deep (default), Nebula Soft and Nebula Dusk, plus five matching wallpapers.
+
+### Gaming defaults
+
+- **Bigger shader caches** (12 GB) for Nvidia and Mesa, so games stutter less.
+- **Game audio without popping:** a larger minimum buffer for Proton and Wine games, and audio devices that stay awake.
+- **Video codecs for Wine,** so cutscenes outside Steam can play.
+- **Optional:** Proton-CachyOS, with `sudo pacman -S proton-cachyos-slr`.
+
+### Security
+
+- **Signed packages.** Systems installed from a signed ISO refuse packages or package lists that weren't signed by ApastronOS (or by CachyOS and Arch, for theirs).
+- **Firewall on by default.** Incoming connections are blocked. Steam Remote Play and local game transfers are open to the home network only.
 
 ## Layout
 
@@ -63,13 +76,16 @@ snapshot/
   make-snapshot.sh          build + gate + assemble one snapshot repo
   write-channel.sh          point testing/stable at a snapshot (never backwards)
 packages/
-  apastron-system/          hwdetect, guard hooks, apastron-update, postinstall, snapper setup
+  apastron-system/          apastron command, hwdetect, guard hooks, apastron-update, firewall, postinstall, snapper setup
   apastron-kde-settings/    Plasma defaults, SDDM, Steam session, startup splash
-  apastron-branding/        Logo, icons, wallpapers, fastfetch logo, system name
+  apastron-branding/        Logo, icons, wallpapers, boot menu theme, fastfetch logo, system name
   apastron-keyring/         repo signing key
 archiso/                    live ISO overlay (merged over Arch's releng) + Calamares config
 ci/build-iso.sh             builds the ISO from a published snapshot
 .github/workflows/          snapshot.yml (1st + 15th), promote.yml (manual)
+tools/signing-key           create, check and restore the package signing key
+tools/check-nothing-lost    compare a new copy with the repo before replacing it
+docs/                       logo files and design mockups
 ```
 
 ## Getting started
@@ -87,6 +103,16 @@ ci/build-iso.sh             builds the ISO from a published snapshot
 After that, snapshots arrive automatically on the 1st and 15th. You test and promote.
 
 ## User commands
+
+```bash
+apastron status                 # version, updates, kernel, graphics, health
+apastron update                 # install the newest tested update
+apastron theme                  # switch between Nebula Deep, Soft and Dusk
+apastron fix-desktop-layout     # default panel and desktop back (--undo to revert)
+apastron report                 # collect logs into one file for troubleshooting
+```
+
+The tools behind it can also be used directly:
 
 ```bash
 sudo apastron-update            # move to the newest tested snapshot (snapshot taken first)

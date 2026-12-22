@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# check-nothing-lost REPO NEW: before NEW replaces REPO, make sure it doesn't
+# drop anything finished. Only reads; exits 1 and lists what would be lost.
+#   - files that are in the repo but not in NEW
+#   - finished roadmap items ("- [x]") that NEW no longer lists as finished
+# If something is meant to go, name it: ALLOW_LOSS="path/or item title"
+set -euo pipefail
+repo="${1:?usage: check-nothing-lost REPO NEW}"; new="${2:?usage: check-nothing-lost REPO NEW}"
+[[ -f "$new/ROADMAP.md" ]] || { echo "ROADMAP.md is missing from the new copy."; exit 1; }
+lost=0
+report() { [[ -n "${ALLOW_LOSS:-}" && "$2" == *"$ALLOW_LOSS"* ]] && return 0; echo "  $1: $2"; lost=1; }
+while IFS= read -r f; do
+    [[ "$f" == LICENSE || -e "$new/$f" ]] || report "file" "$f"
+done < <(git -C "$repo" -c core.quotePath=false ls-files)
+done_items() { sed -nE 's/^[[:space:]]*- \[x\] (.*)$/\1/p' "$1" | sed -E 's/^\*\*([^*]+)\*\*.*/\1/; s/[.,:]$//'; }
+if [[ -f "$repo/ROADMAP.md" ]]; then
+    while IFS= read -r t; do
+        [[ -z "$t" ]] || done_items "$new/ROADMAP.md" | grep -qxF -- "$t" || report "finished item" "$t"
+    done < <(done_items "$repo/ROADMAP.md")
+fi
+(( ! lost )) || { echo "The new copy would lose the things listed above."; exit 1; }
+echo "Checked: no files or finished items are lost."

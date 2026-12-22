@@ -1,6 +1,8 @@
 # ApastronOS roadmap
 
-Ideas and planned work, so nothing gets lost. Check items off as they land.
+Ideas and planned work, so nothing gets lost. A box is checked once the feature
+is built into ApastronOS. Bigger features list their steps, so a finished design
+shows as done even while the feature itself is still being built.
 
 ## Next batch (after VM testing)
 
@@ -10,7 +12,12 @@ one commit, one snapshot.
 - [ ] **Graphical updater with update notifications** (idea from Nobara's
       updater). Design: [`docs/design/updater/`](docs/design/updater/).
       A tray icon, a one-time notification and a small updater window on top
-      of `apastron-update` (which already does the checking and updating):
+      of `apastron-update` (which already does the checking and updating).
+      - [x] Design and mockups
+      - [ ] Build it
+      - [ ] Test in the VM
+
+      The plan:
 
       - **Tray icon:** the small logo with a corner badge for its state. Plain
         logo when up to date (hidden in the tray overflow by default), teal
@@ -52,6 +59,15 @@ one commit, one snapshot.
       fastfetch and `/etc/os-release`.
 - [x] **Wallpapers.** Five Nebula wallpapers (Nebula is the default; Orbit is
       used for the login and lock screens), chosen in Desktop and Wallpaper settings.
+- [x] **Nebula color schemes.** Three Plasma schemes: Nebula Deep (default),
+      Nebula Soft and Nebula Dusk, in System Settings → Colors. The panel
+      follows the chosen scheme. Still to confirm in the VM.
+- [x] **Boot menu theme.** Nebula Deep colors and a starfield behind the Limine
+      menu, and the regular kernel selected and started after 5 seconds
+      (before, the menu waited on the "ApastronOS" folder). Tested with Limine
+      12.12 in an emulator; still to confirm in the VM.
+
+      ![Boot menu](docs/design/boot-menu.png)
 - [x] **GitHub social preview.** Uploaded.
 - [ ] **Login screen theme.** The SDDM Breeze theme shows our wallpaper; a
       matching custom theme could come later.
@@ -59,8 +75,7 @@ one commit, one snapshot.
 ## Before anyone else installs ApastronOS
 
 - [x] **Repo signing key.** Created with `tools/signing-key`; the first signed
-      snapshot was built on 2026-12-21 (UTC date may read 12-22). Installs made
-      before it don't know the key and can't update to it, so reinstall the
+      snapshot was built on December 21, 2026. Installs made before it don't know the key and can't update to it, so reinstall the
       test VMs from a signed ISO.
 - [ ] **First stable release.** Test a signed snapshot, then run the promote workflow.
 - [x] **New default packages reach existing installs.** `apastron-update`
@@ -82,8 +97,10 @@ Hardening that sets ApastronOS apart, without breaking games.
 - [ ] **Transparent snapshots.** Each release publishes what changed, every
       package version, and any known security issues still open (build on the
       manifest CI already writes).
-- [ ] **Verified chain end to end.** Signed repo (above) plus signed ISO
-      checksums, so downloads can be verified from build to install.
+- [ ] **Verified chain end to end,** so downloads can be checked from build to
+      install.
+      - [x] Signed packages and package list
+      - [ ] Signed ISO checksums
 - [ ] **AppArmor on by default,** confining risky programs such as the browser.
 - [ ] **Kernel hardening that doesn't affect games:** hide kernel addresses,
       restrict process inspection (ptrace), disable unprivileged BPF, etc.
@@ -104,6 +121,13 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 - [x] **Video codecs for Wine games** (GStreamer base, good, bad, ugly, libav) so
       cutscenes outside Steam don't play as black screens. 64-bit, because
       Arch's Wine no longer uses 32-bit libraries.
+- [x] **Bigger shader caches** for Nvidia and Mesa (12 GB each, Nvidia cleanup
+      off) in `/usr/lib/environment.d/50-apastron-shader-cache.conf`.
+- [x] **No popping or crackling in game audio.** Larger minimum audio buffer
+      for Proton/Wine games (`pipewire-pulse.conf.d/50-apastron-gaming.conf`)
+      and audio outputs kept awake (`wireplumber.conf.d/50-apastron-no-suspend.conf`),
+      which also stops USB headsets and DACs from being power-saved. Still to
+      confirm on real hardware with a USB headset (HyperX Cloud III).
 - [ ] **More threads for Steam's shader processing.** Steam reads
       `unShaderBackgroundProcessingThreads N` from `~/.steam/steam/steam_dev.cfg`.
       Set N from the CPU's core count on first login, without pre-creating
@@ -125,19 +149,29 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 
 - [ ] **Welcome app** on first login. Design:
       [`docs/design/welcome/`](docs/design/welcome/). Four short screens, with
-      "Skip setup" on the first, and reopenable from the app menu:
+      "Skip setup" on the first, and reopenable from the app menu.
+      - [x] Design and mockups
+      - [ ] Build it
+      - [ ] Test in the VM
+
+      The screens:
       1. *Welcome.*
       2. *Pick your colors:* Nebula Deep, Soft or Dusk, applied on click.
       3. *Graphics card:* the card, driver, Vulkan and backup kernel, using the
          same checks as `apastron status`. Needs a second version for when the
          driver isn't working, saying what's wrong and what to do.
       4. *Updates you can undo:* restore point, update, how to go back, and a
-         switch for update notifications.
+         switch for update notifications. Consider the update channel (stable
+         or testing) here too.
 
       ![Welcome](docs/design/welcome/1-welcome.png)
       ![Pick your colors](docs/design/welcome/2-colors.png)
       ![Graphics card](docs/design/welcome/3-graphics.png)
       ![Updates](docs/design/welcome/4-updates.png)
+- [x] **Snapshots you can start from the boot menu.** The first one is made at
+      install, and they start to a working desktop. Confirmed in the VM.
+- [ ] **Clearer snapshot names in the boot menu,** such as "Fresh install" or
+      "Before update", instead of only a number and date.
 - [ ] **Make "keep this snapshot" easy.** Starting an older snapshot from the
       boot menu is temporary: system changes made in it are lost at restart, and
       the normal entry still starts the newer system. Check in the VM what
@@ -148,12 +182,13 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       and `report`. Each recipe says what it will do, asks first, backs up what
       it replaces and stops on errors. Still to confirm in the VM.
 - [ ] **More `apastron` recipes:** `setup-controllers` (once the Xbox drivers
-      are decided), performance mode while shaders compile.
+      are decided), `switch-channel` (stable or testing), performance mode while
+      shaders compile.
 - [ ] **Graphical rollback assistant:** browse snapshots and restore one
       without the boot menu or the terminal.
-- [ ] **Layout and theme choices at first boot** (in the welcome app): a few
-      ready-made Plasma layouts (Windows-like, macOS-like, minimal gaming) and
-      theme options. Most of the "make it mine" benefit of extra desktops, for
+- [ ] **Layout choices at first login** (in the welcome app, next to the color
+      choice): a few ready-made Plasma layouts (Windows-like, macOS-like,
+      minimal gaming). Most of the "make it mine" benefit of extra desktops, for
       little extra testing.
 
 ## Decided against
