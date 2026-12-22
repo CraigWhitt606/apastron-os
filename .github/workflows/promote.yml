@@ -44,6 +44,7 @@ jobs:
           gh release upload channels ch/stable.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "snapshot-$ID" --repo "$GITHUB_REPOSITORY" \
             --prerelease=false --latest --title "Snapshot $ID (stable)"
+          sudo apt-get install -y -q libarchive-tools >/dev/null || true   # bsdtar, for the security check
           # Already promoted; notes that can't be written must not undo that.
           if bash snapshot/release-notes.sh "$ID" stable notes.md "${prev:-none}"; then
             gh release edit "snapshot-$ID" --repo "$GITHUB_REPOSITORY" --notes-file notes.md

@@ -65,6 +65,7 @@ It runs again at every boot, so swapping your graphics card just works (one extr
 ### Security
 
 - **Signed packages.** Systems installed from a signed ISO refuse packages or package lists that weren't signed by ApastronOS (or by CachyOS and Arch, for theirs).
+- **Daily security check.** Snapshots are held back for testing, so a daily job looks for serious problems that shouldn't wait and opens an issue when a fix is ready. Urgent means used in real attacks, or severity 9 and up. It can't see inside bundles such as Steam, Proton or Heroic's built-in browser.
 - **Firewall on by default.** Incoming connections are blocked. Steam Remote Play and local game transfers are open to the home network only.
 
 ## Layout
@@ -76,6 +77,8 @@ snapshot/
   make-snapshot.sh          build + gate + assemble one snapshot repo
   write-channel.sh          point testing/stable at a snapshot (never backwards)
   release-notes.sh          write what changed since the last snapshot
+  security-check.sh         list known security problems that already have a fix
+  security-issue.sh         open, update or close the GitHub issue about urgent ones
 packages/
   apastron-system/          apastron command, hwdetect, guard hooks, apastron-update, firewall, postinstall, snapper setup
   apastron-kde-settings/    Plasma defaults, SDDM, Steam session, startup splash
@@ -83,7 +86,7 @@ packages/
   apastron-keyring/         repo signing key
 archiso/                    live ISO overlay (merged over Arch's releng) + Calamares config
 ci/build-iso.sh             builds the ISO from a published snapshot
-.github/workflows/          snapshot.yml (1st + 15th), promote.yml (manual)
+.github/workflows/          snapshot.yml (1st + 15th), promote.yml (manual), security.yml (daily)
 tools/signing-key           create, check and restore the package signing key
 tools/check-nothing-lost    compare a new copy with the repo before replacing it
 docs/                       logo files and design mockups
@@ -102,6 +105,8 @@ docs/                       logo files and design mockups
 5. **Run `promote`** with that snapshot id. Stable users get it on their next `apastron-update`.
 
 After that, snapshots arrive automatically on the 1st and 15th. You test and promote. Release notes write themselves: a testing snapshot is compared with the one before it, and a promoted one with the last stable. The "ApastronOS itself" part comes from commit messages, so write those for readers.
+
+GitHub switches off scheduled jobs after 60 days without a commit. If that happens, turn them back on from the Actions tab.
 
 ## User commands
 

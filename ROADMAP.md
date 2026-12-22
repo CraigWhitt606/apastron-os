@@ -87,18 +87,21 @@ one commit, one snapshot.
 
 Hardening that sets ApastronOS apart, without breaking games.
 
-- [ ] **Security fast lane.** CI checks every snapshot against Arch's security
-      advisories (`arch-audit`). When a serious fix lands for something we ship
-      (Firefox, the kernel, ...), build an out-of-cycle snapshot and alert the
-      maintainer, instead of waiting for the 1st/15th.
+- [ ] **Security fast lane.** A daily check compares the published snapshot with
+      known security problems. When an urgent fix is out, it opens a GitHub issue
+      so the maintainer can run a snapshot early, instead of waiting for the
+      1st/15th. (Uses Debian's tracker and CISA's list of bugs used in attacks,
+      because Arch's own tracker is barely updated since June 2025.)
+      - [x] Daily check and GitHub issue
+      - [ ] Confirm it on GitHub with live data, and tune it if it's too noisy
 - [ ] **Sandbox for Windows games.** Windows malware running under Wine/Proton
       can read the whole home folder. Run non-Steam Windows games in a sandbox
       that only sees its own game folder.
-- [ ] **Transparent snapshots.** Each release publishes what changed, every
+- [x] **Transparent snapshots.** Each release publishes what changed, every
       package version, and any known security issues still open.
       - [x] Release notes: what changed since the last snapshot
       - [x] List of every package and version (`packages.txt`)
-      - [ ] Known security issues still open (with the security fast lane)
+      - [x] Known security issues in the release notes
 - [ ] **Verified chain end to end,** so downloads can be checked from build to
       install.
       - [x] Signed packages and package list

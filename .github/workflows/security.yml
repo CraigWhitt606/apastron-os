@@ -1,0 +1,31 @@
+# Daily check for serious security problems in the published snapshots.
+# When a fix is out that shouldn't wait for the 1st or 15th, it opens an issue
+# (GitHub emails the repo owner). It never builds or publishes anything itself.
+# A red run means the check couldn't be done, not that a problem was found.
+name: security
+
+on:
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: security
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git github-cli jq curl python
+      - uses: actions/checkout@v5
+      - name: Check the published snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash snapshot/security-issue.sh

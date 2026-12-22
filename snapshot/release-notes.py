@@ -74,6 +74,7 @@ def main():
     ap.add_argument("--old-packages")
     ap.add_argument("--old-is-full", action="store_true",
                     help="the old list holds whole repos, so removals can't be told")
+    ap.add_argument("--security", help="Markdown from security-check.sh")
     ap.add_argument("--commits", help="file with one commit title per line")
     ap.add_argument("--repo", required=True)
     ap.add_argument("--channel", choices=("testing", "stable"), default="testing")
@@ -139,6 +140,9 @@ def main():
         if len(commits) > 25:
             md.append(f"- and {len(commits) - 25} more")
         md.append("")
+
+    if a.security:
+        md += ["## Known security issues", "", Path(a.security).read_text().strip(), ""]
 
     iso = f"{man['distro']}-{sid}-x86_64.iso"
     tail = [

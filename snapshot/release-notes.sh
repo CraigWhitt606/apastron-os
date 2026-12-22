@@ -76,6 +76,13 @@ else
     log "No earlier snapshot to compare with"
 fi
 
+log "Checking for known security problems"
+if ! bash "$here/security-check.sh" "$list" "$W/sec"; then
+    warn "the security check couldn't run; the notes will say so"
+    mkdir -p "$W/sec"; echo "The security check couldn't run when this was written, so this isn't an all-clear." > "$W/sec/security.md"
+fi
+args+=(--security "$W/sec/security.md")
+
 if ! python3 "$here/release-notes.py" "${args[@]}" "${compare[@]}" --out "$W/notes.md"; then
     [[ "$CHANNEL" == testing ]] || die "could not write the notes"
     warn "could not write full release notes; using a short version"
