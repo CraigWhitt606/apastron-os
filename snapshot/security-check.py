@@ -4,7 +4,8 @@
 Called by security-check.sh, which downloads the data. Sources:
   Debian's security tracker   which version of a program fixed which problem
   CISA's exploited list (KEV) problems already used in real attacks
-  CVE records                 how severe a problem is; fixed version per kernel branch
+  CVE records                 how severe a problem is; fixed version per kernel branch;
+                              second opinion on every hit from Debian's data
 (Arch's own tracker has been all but unmaintained since June 2025.)
 
 Limits, on purpose: it only sees programs that Debian packages too, and nothing
@@ -24,7 +25,9 @@ MAX_RECORDS = 600
 MAX_AGE_YEARS = 3           # older entries are nearly always a version-numbering mix-up
 KERNELS = {"linux-cachyos": "Kernel", "linux-cachyos-lts": "Backup kernel (LTS)"}
 # Several branches are maintained side by side: only compare within the same one.
-BRANCHED = {"nvidia-utils", "nvidia-580xx-utils", "openssl", "openssl-3", "mbedtls3"}
+BRANCHED = {"nvidia-utils", "nvidia-580xx-utils", "mbedtls3"}
+# Branches again, but the CVE records name the fixed version for each: use those alone.
+BY_RECORD = {"openssl", "openssl-3"}
 
 # Arch package base -> Debian source name, where they differ.
 ALIASES = {
@@ -83,7 +86,9 @@ def upstream(v):
     if "really" in v:
         v = v.split("really", 1)[1]
     # Packager's marks, not part of the version: 7.1.0.r9.g54d9411 -> 7.1.0, 4.20.5.arch1 -> 4.20.5
-    return re.sub(r"\.r\d+\..*|[.-]?arch\d+$", "", re.split(r"[+~]", v)[0])
+    # Words that Debian or the project add: 2.1.13-stable, 7.2.24-dfsg
+    v = re.sub(r"\.r\d+\..*|[.-]?arch\d+$", "", re.split(r"[+~]", v)[0])
+    return re.sub(r"[-._](stable|dfsg|ds|release|final|orig|repack)\d*$", "", v)
 
 
 def comparable(a, b):
@@ -143,6 +148,46 @@ def rate(rec):
             for o in other.get("options", []) if isinstance(other, dict) else []:
                 active |= o.get("Exploitation") == "active"
     return score, active
+
+
+def affected_ranges(rec):
+    """[(first affected, end, end included?)] from a CVE record; end None = no upper end given."""
+    out = []
+    num = lambda v: re.sub(r"^\d+:", "", v.strip()).lstrip("v")
+    for a in rec.get("containers", {}).get("cna", {}).get("affected", []):
+        for v in a.get("versions") or []:
+            if v.get("status") != "affected" or v.get("versionType") == "git":
+                continue
+            lo, hi, incl = v.get("version", ""), v.get("lessThan"), False
+            if hi is None and v.get("lessThanOrEqual"):
+                hi, incl = v["lessThanOrEqual"], True
+            m = re.fullmatch(r"(?:>=?\s*([^\s,]+)\s*,\s*)?<(=?)\s*([^\s,]+)", lo.strip())
+            if m:                                   # written out: ">= 2.2.0, < 2.2.2"
+                lo, hi, incl = m[1] or "0", m[3], bool(m[2])
+            elif hi is None:
+                hi, incl = lo, True                 # a single version
+            lo = num(lo) if num(lo)[:1].isdigit() else "0"
+            hi = num(hi)
+            out.append((lo, hi if hi[:1].isdigit() else None, incl))
+    return out
+
+
+def second_opinion(rec, ours):
+    """What the program's own CVE record says: (True, fixed version), (False, None),
+    or (None, None) when it doesn't settle it."""
+    ranges = affected_ranges(rec)
+    for lo, hi, incl in ranges:
+        if hi and vercmp(ours, lo) >= 0 and vercmp(ours, hi) < (1 if incl else 0):
+            return True, None if incl else hi
+    # "Up to 1.2" or "found in 1.2" doesn't prove that 1.3 is fixed; "before 1.3" does.
+    ends = [None if incl else hi for _, hi, incl in ranges]
+    if not ends or None in ends:
+        return None, None
+    branch = lambda v: v.split(".")[:2]
+    newer = lambda hi: vercmp(ours, hi) >= 0        # inside was ruled out above
+    if all(map(newer, ends)) or any(branch(hi) == branch(ours) and newer(hi) for hi in ends):
+        return False, None
+    return None, None
 
 
 def kernel_fix(rec, ours):
@@ -209,6 +254,7 @@ def main():
             unmatched.append(name)
             continue
         checked += 1
+        key = base.removeprefix("lib32-")        # several packages can come from one program
         mine, new = upstream(version), upstream(now)
         for cve, info in debian[src].items():
             sid = info.get("releases", {}).get("sid", {})
@@ -217,7 +263,13 @@ def main():
                     or int(cve[4:8]) < today.year - MAX_AGE_YEARS or fixed == "0" \
                     or sid.get("urgency") == "unimportant" or not comparable(mine, fixed):
                 continue
-            if name in BRANCHED and mine.split(".")[0] != fixed.split(".")[0]:
+            if key in BY_RECORD:                # decided below, once we have the records
+                if (src, mine, cve) not in seen:
+                    seen.add((src, mine, cve))
+                    found.append(dict(program=base.removeprefix("lib32-"), cve=cve, have=mine, fixed="", available=new,
+                                      ready=False, by_record=True))
+                continue
+            if key in BRANCHED and mine.split(".")[0] != fixed.split(".")[0]:
                 continue                        # another driver branch says nothing about ours
             if vercmp(mine, fixed) < 0 and (src, mine, cve) not in seen:
                 seen.add((src, mine, cve))
@@ -236,6 +288,24 @@ def main():
     with ThreadPoolExecutor(8) as pool:
         records = dict(zip(want, pool.map(lambda c: fetch_record(c, a.cache), want)))
 
+    kept, dropped = [], []
+    for f in found:
+        rec = records.get(f["cve"], {})
+        if rec.get("cveMetadata", {}).get("state") == "REJECTED":
+            continue
+        hit, fixed = second_opinion(rec, f["have"])
+        if f.pop("by_record", False):
+            if hit:
+                f.update(fixed=fixed or "", ready=second_opinion(rec, f["available"])[0] is not True)
+                kept.append(f)
+        elif hit is False:
+            dropped.append(f"{f['program']} {f['have']} {f['cve']}")
+        else:
+            kept.append(f)
+    found = kept
+    if dropped:
+        print(f"already fixed according to the CVE record ({len(dropped)}): " + "; ".join(dropped), file=sys.stderr)
+
     unclear = []
     for k, label in KERNELS.items():
         if k not in ours or k not in avail:
@@ -250,7 +320,6 @@ def main():
                                       ready=kernel_fix(records[cve], new) is None))
             except LookupError:
                 unclear.append(cve)
-    found = [f for f in found if records.get(f["cve"], {}).get("cveMetadata", {}).get("state") != "REJECTED"]
     for f in found:
         score, active = rate(records.get(f["cve"], {}))
         f.update(score=score, exploited=f["cve"] in exploited or active)
@@ -296,7 +365,14 @@ def markdown(r):
     if not big:
         md += ["No serious known problems with an available fix.", ""]
     if minor:
-        md += [f"{minor} less serious or unrated problem{'s have' if minor > 1 else ' has'} a fix too.", ""]
+        by = {}
+        for f in r["problems"]:
+            if f["level"] == "minor":
+                by.setdefault((f["program"], f["have"], f["fixed"] or "no fix yet"), []).append(f["cve"])
+        md += [f"<details><summary>{minor} less serious or unrated problem{'s have' if minor > 1 else ' has'} a fix too</summary>", "",
+               "| Program | This snapshot | Fixed in | Problems |", "|---|---|---|---|",
+               *(f"| {p} | {h} | {x} | {', '.join(c[:6])}{f' and {len(c) - 6} more' if len(c) > 6 else ''} |" for (p, h, x), c in sorted(by.items())),
+               "", "</details>", ""]
     md += [f"<sub>Checked {r['checked']} of {r['packages']} packages on {r['date']} against Debian's security tracker "
            "and the list of bugs used in attacks. The other packages aren't covered by those lists, and this "
            "compares version numbers, so it can miss problems or flag one that's already fixed.</sub>", ""]
