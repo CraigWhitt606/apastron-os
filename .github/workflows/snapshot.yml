@@ -31,8 +31,10 @@ jobs:
     steps:
       - name: Install build tools
         run: |
-          pacman -Syu --noconfirm --needed base-devel git github-cli jq curl
+          pacman -Syu --noconfirm --needed base-devel git github-cli jq curl python
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0      # the release notes list commits since the last snapshot
       - name: Snapshot id
         id: id
         run: |
@@ -63,6 +65,8 @@ jobs:
           ID: ${{ steps.id.outputs.snapshot_id }}
         run: |
           tag="snapshot-$ID"
+          # Before anything on GitHub changes, so a problem here costs nothing.
+          bash snapshot/release-notes.sh "$ID" testing notes.md
           # A second run on the same day replaces that day's testing release.
           # A release already promoted to stable is never replaced.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -73,9 +77,8 @@ jobs:
               echo "::error::$tag is already promoted to stable; run again with a different snapshot id"; exit 1
             fi
           fi
-          notes="$(jq -r '"Kernels: \(.kernels | to_entries | map("\(.key) \(.value)") | join(", "))\nNvidia: open \(.nvidia.open), 580xx \(.nvidia["580xx"])\nArch archive date: \(.arch_date)"' out/manifest.json)"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "Snapshot $ID (testing)" --notes "$notes" out/repo/*
+            --title "Snapshot $ID (testing)" --notes-file notes.md out/repo/*
           # GitHub silently renames some asset names; make sure pacman will find every file.
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | sort > remote.txt
           (cd out/repo && ls | sort) > local.txt

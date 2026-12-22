@@ -95,8 +95,10 @@ Hardening that sets ApastronOS apart, without breaking games.
       can read the whole home folder. Run non-Steam Windows games in a sandbox
       that only sees its own game folder.
 - [ ] **Transparent snapshots.** Each release publishes what changed, every
-      package version, and any known security issues still open (build on the
-      manifest CI already writes).
+      package version, and any known security issues still open.
+      - [x] Release notes: what changed since the last snapshot
+      - [x] List of every package and version (`packages.txt`)
+      - [ ] Known security issues still open (with the security fast lane)
 - [ ] **Verified chain end to end,** so downloads can be checked from build to
       install.
       - [x] Signed packages and package list

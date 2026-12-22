@@ -7,7 +7,8 @@
 #   3. Resolves every package set and copies the CachyOS packages it needs.
 #   4. Gates: refuses to publish if any Nvidia module doesn't exactly match its
 #      kernel (safeguard 2), if a signature fails, or if anything won't resolve.
-#   5. Writes out/repo (pacman repo for GitHub Releases) and out/manifest.json.
+#   5. Writes out/repo (pacman repo for GitHub Releases, with packages.txt) and
+#      out/manifest.json.
 #
 # Env:
 #   SNAPSHOT_ID   default: today's date, YYYYMMDD
@@ -194,14 +195,17 @@ mkdir -p "$WORK/final-db"; with_retries "${FPAC[@]}" -Sy >/dev/null
 for group in "${SET_GROUPS[@]}"; do
     # shellcheck disable=SC2086
     mapfile -t pkgs < <(read_sets $group)
-    "${FPAC[@]}" -Sp --print-format '%r %n' "${pkgs[@]}" >> "$WORK/final-resolved.txt" \
+    "${FPAC[@]}" -Sp --print-format '%r %n %v' "${pkgs[@]}" >> "$WORK/final-resolved.txt" \
         || die "finished repo does not resolve '$group'"
 done
 # Every package that came from CachyOS must now come from our repo.
 while read -r _ name _; do
-    grep -qx "$DISTRO_ID $name" "$WORK/final-resolved.txt" \
+    grep -q "^$DISTRO_ID $name " "$WORK/final-resolved.txt" \
         || die "$name was a CachyOS package but isn't served from our repo"
 done < <(grep '^cachyos ' "$WORK/resolved.txt")
+
+# Every package and version in this snapshot, for the release notes.
+awk '{print $2, $3}' "$WORK/final-resolved.txt" | sort -u > "$OUT_DIR/repo/packages.txt"
 
 # --- 7. Manifest -----------------------------------------------------------------
 kernels_json="$(for k in $KERNELS; do printf '"%s":"%s",' "$k" "${KVER[$k]}"; done)"

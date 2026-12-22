@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0      # the release notes list commits since the last stable
       - name: Check confirmation
         run: |
           [ "${{ inputs.confirm }}" = "tested" ] || { echo "::error::type 'tested' to confirm"; exit 1; }
@@ -36,7 +38,15 @@ jobs:
           mkdir -p ch snap
           gh release download "snapshot-$ID" --repo "$GITHUB_REPOSITORY" -p manifest.json -D snap
           gh release download channels --repo "$GITHUB_REPOSITORY" -p stable.json -D ch 2>/dev/null || true
+          # Compare with the stable snapshot people have now, before the channel moves.
+          prev="$(jq -r .snapshot_id ch/stable.json 2>/dev/null || true)"
           bash snapshot/write-channel.sh stable snap/manifest.json "$GITHUB_REPOSITORY" ch/stable.json
           gh release upload channels ch/stable.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "snapshot-$ID" --repo "$GITHUB_REPOSITORY" \
             --prerelease=false --latest --title "Snapshot $ID (stable)"
+          # Already promoted; notes that can't be written must not undo that.
+          if bash snapshot/release-notes.sh "$ID" stable notes.md "${prev:-none}"; then
+            gh release edit "snapshot-$ID" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            echo "::warning::kept the existing release notes"
+          fi

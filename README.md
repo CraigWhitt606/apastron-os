@@ -75,6 +75,7 @@ snapshot/
   package-sets/*.txt        what gets installed and frozen (edit these to change packages)
   make-snapshot.sh          build + gate + assemble one snapshot repo
   write-channel.sh          point testing/stable at a snapshot (never backwards)
+  release-notes.sh          write what changed since the last snapshot
 packages/
   apastron-system/          apastron command, hwdetect, guard hooks, apastron-update, firewall, postinstall, snapper setup
   apastron-kde-settings/    Plasma defaults, SDDM, Steam session, startup splash
@@ -100,7 +101,7 @@ docs/                       logo files and design mockups
 4. **Test it**, first in a VM, then on real hardware ([TESTING.md](TESTING.md)).
 5. **Run `promote`** with that snapshot id. Stable users get it on their next `apastron-update`.
 
-After that, snapshots arrive automatically on the 1st and 15th. You test and promote.
+After that, snapshots arrive automatically on the 1st and 15th. You test and promote. Release notes write themselves: a testing snapshot is compared with the one before it, and a promoted one with the last stable. The "ApastronOS itself" part comes from commit messages, so write those for readers.
 
 ## User commands
 
