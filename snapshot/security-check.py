@@ -13,15 +13,17 @@ bundled inside another program (Heroic's browser, Steam, Proton). When Debian
 patched a program without a newer version, it can't tell whether we have the fix
 and stays quiet.
 """
-import argparse, json, re, sys
+import argparse, json, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
 CVE_URL = "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/{y}/{n}xxx/{cve}.json"
 MAX_RECORDS = 600
+RETRY_WAITS = (5, 15, 45, 90)   # seconds; GitHub is sometimes briefly overloaded (503)
 MAX_AGE_YEARS = 3           # older entries are nearly always a version-numbering mix-up
 KERNELS = {"linux-cachyos": "Kernel", "linux-cachyos-lts": "Backup kernel (LTS)"}
 # Several branches are maintained side by side: only compare within the same one.
@@ -123,13 +125,26 @@ def fetch_record(cve, cache):
     f = Path(cache) / f"{cve}.json"
     if not f.exists():
         _, y, n = cve.split("-")
-        try:
-            with urlopen(CVE_URL.format(y=y, n=n[:-3] or "0", cve=cve), timeout=30) as r:
-                f.write_bytes(r.read())
-        except HTTPError as e:
-            if e.code != 404:
-                raise
-            f.write_text("{}")
+        url = CVE_URL.format(y=y, n=n[:-3] or "0", cve=cve)
+        for wait in (*RETRY_WAITS, None):
+            try:
+                with urlopen(url, timeout=30) as r:
+                    text = r.read().decode()
+                json.loads(text)                    # a cut-off download counts as a failure
+                break
+            except HTTPError as e:
+                if e.code == 404:                   # no public record (yet)
+                    text = "{}"
+                    break
+                if e.code < 500 and e.code not in (403, 408, 429):
+                    raise
+                problem = e
+            except (OSError, HTTPException, ValueError) as e:
+                problem = e
+            if wait is None:
+                sys.exit(f"couldn't download the record for {cve} after {len(RETRY_WAITS) + 1} tries: {problem}")
+            time.sleep(wait)
+        f.write_text(text)
     return json.loads(f.read_text())
 
 
@@ -285,7 +300,7 @@ def main():
     found.sort(key=lambda f: (f["cve"] not in exploited, [-int(x) for x in f["cve"].split("-")[1:]]))
     want = list(dict.fromkeys(kernel_cves + [f["cve"] for f in found]))[:MAX_RECORDS]
     Path(a.cache).mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(4) as pool:
         records = dict(zip(want, pool.map(lambda c: fetch_record(c, a.cache), want)))
 
     kept, dropped = [], []
