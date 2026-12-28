@@ -15,7 +15,7 @@ qemu-system-x86_64 -enable-kvm -m 8G -smp 4 -cpu host \
 - [ ] Live session reaches Plasma, and the installer icon works
 - [ ] Install completes. After reboot, the Limine menu shows **both kernels**
 - [ ] `snapper list` shows the "Fresh install" snapshot
-- [ ] Install a package. A pre/post snapshot pair appears and shows in the Limine menu
+- [ ] Install a package (`sudo pacman -S cowsay`, without `-y`). A pre/post snapshot pair appears and shows in the Limine menu
 - [ ] The boot menu shows the Nebula theme and starts **linux-cachyos** by itself after 5 seconds
 - [ ] `apastron status` looks right. `apastron theme soft` changes the desktop **and the taskbar**; try all three
 - [ ] Move the panel, run `apastron fix-desktop-layout`, then `apastron fix-desktop-layout --undo`

@@ -74,6 +74,13 @@ rm -rf /etc/pacman.d/gnupg
 pacman-key --init
 pacman-key --populate
 
+# Package lists of this snapshot, stored on the ISO, so installing software
+# works right away (also when the install was done offline).
+if compgen -G "/opt/apastron/offline/lists/*.db" >/dev/null; then
+    install -d /var/lib/pacman/sync
+    install -m644 /opt/apastron/offline/lists/* /var/lib/pacman/sync/ || log "could not copy the package lists"
+fi
+
 # 4. Kernel command line ----------------------------------------------------------
 root_uuid="$(findmnt -no UUID /)"
 root_subvol="$(findmnt -no OPTIONS / | tr ',' '\n' | sed -n 's/^subvol=//p')"

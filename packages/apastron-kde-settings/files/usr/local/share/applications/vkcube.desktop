@@ -1,0 +1,8 @@
+# ApastronOS: keeps this driver test out of the app menu. It still runs from a
+# terminal. (/usr/local is read before /usr/share, so this one wins.)
+[Desktop Entry]
+Type=Application
+Name=Vulkan Cube
+Exec=vkcube
+Icon=vkcube
+NoDisplay=true

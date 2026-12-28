@@ -44,7 +44,7 @@ one commit, one snapshot.
 - [x] **Firewall on by default.** `ufw`: incoming blocked, outgoing allowed,
       with Steam Remote Play and local game transfers open to the home network
       only. Set up once on first start (`apastron-firewall`); an existing
-      firewall setup is left alone. Still to confirm in the VM.
+      firewall setup is left alone. Confirmed in the VM.
 - [ ] **Firefox: decide regular or Flatpak.** Firefox is the most exposed program
       and gets frequent security fixes. The Flatpak version updates itself
       independently of the two-week snapshots; the regular package waits for the
@@ -61,7 +61,8 @@ one commit, one snapshot.
       used for the login and lock screens), chosen in Desktop and Wallpaper settings.
 - [x] **Nebula color schemes.** Three Plasma schemes: Nebula Deep (default),
       Nebula Soft and Nebula Dusk, in System Settings → Colors. The panel
-      follows the chosen scheme. Still to confirm in the VM.
+      follows the chosen scheme. Confirmed in the VM; Deep and Soft were then made
+      bolder because the panels looked too alike.
 - [x] **Boot menu theme.** Nebula Deep colors and a starfield behind the Limine
       menu, and the regular kernel selected and started after 5 seconds
       (before, the menu waited on the "ApastronOS" folder). Tested with Limine
@@ -185,7 +186,8 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 - [x] **Command helper** (idea from Bazzite's `ujust`): the `apastron` command,
       with `status`, `update`, `theme`, `fix-desktop-layout` (with `--undo`)
       and `report`. Each recipe says what it will do, asks first, backs up what
-      it replaces and stops on errors. Still to confirm in the VM.
+      it replaces and stops on errors. Confirmed in the VM (all but `update` and
+      `report`).
 - [ ] **More `apastron` recipes:** `setup-controllers` (once the Xbox drivers
       are decided), `switch-channel` (stable or testing), performance mode while
       shaders compile.
@@ -224,6 +226,13 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
 
 - [ ] **Secure Boot support.** Sign the kernels and bootloader with our own keys.
       Mainly matters for users who need Secure Boot switched on.
+
+- [ ] **Arch news, only where it helps (low priority).** Snapshots already keep
+      most of it away from users, so this may not be worth building.
+      - [ ] For the maintainer: list Arch news since the last snapshot in the
+            release notes, to spot trouble before promoting.
+      - [ ] For users: a short, plain notice in `apastron update`, only when they
+            have to do something themselves.
 
 ## Ongoing practices
 

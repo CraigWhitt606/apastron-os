@@ -88,6 +88,13 @@ mapfile -t extra < <(comm -13 "$WORK/iso-closure.txt" "$WORK/full-closure.txt")
 (( ${#extra[@]} )) || die "postinstall packages resolved to nothing"
 with_retries "${OPAC[@]}" -Sw -dd --cachedir "$OFF" "${extra[@]}" >/dev/null
 log "  ${#extra[@]} offline package(s): ${extra[*]}"
+# The package lists too (with their signatures). mkarchiso strips them from the
+# image, and without them "pacman -S" finds nothing on a fresh install.
+install -d "$OFF/lists"
+install -m644 "$WORK"/off-db/sync/* "$OFF/lists/"
+for r in "$DISTRO_ID" core extra multilib; do
+    [[ -s "$OFF/lists/$r.db" ]] || die "package list $r.db is missing"
+done
 
 # --- Pre-download every package, retrying if the archive is slow --------------
 # The Arch Linux Archive is a free community server and sometimes crawls. A

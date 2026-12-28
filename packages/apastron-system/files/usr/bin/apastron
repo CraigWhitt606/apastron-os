@@ -128,6 +128,7 @@ cmd_status() {
     rc=0; timeout 25 apastron-update --check >/dev/null 2>&1 || rc=$?
     case $rc in
         0)  row "Updates" "up to date" ;;
+        3)  row "Updates" "nothing released on the $channel channel yet" ;;
         10) row "Updates" "${T}update available${N}: run $SELF update" ;;
         *)  row "Updates" "couldn't check (offline?)" ;;
     esac
