@@ -32,6 +32,7 @@ ${P}ApastronOS${N} helper
 
   ${B}$SELF status${N}               version, graphics, kernel and health at a glance
   ${B}$SELF update${N}               install the newest tested update
+  ${B}$SELF restore${N}              go back to an older version of the system
   ${B}$SELF theme${N} [name]         switch colors: deep, soft or dusk
   ${B}$SELF fix-desktop-layout${N}   put the panel and desktop back to the default
   ${B}$SELF report${N}               collect logs into one file for troubleshooting
@@ -113,6 +114,51 @@ cmd_layout() {
     ok "Desktop layout reset. To go back to your old one: $SELF fix-desktop-layout --undo"
 }
 
+# ------------------------------------------------------------------ restore
+# Number of the restore point this session was started from, or 0.
+visiting_number() {
+    if [[ "$(cat "${CMDLINE:-/proc/cmdline}")" =~ rootflags=[^[:space:]]*subvol=[^[:space:]]*/([0-9]+)/snapshot ]]; then echo "${BASH_REMATCH[1]}"; else echo 0; fi
+}
+cmd_restore() {
+    [[ -z "${1:-}" ]] || die "'$SELF restore' takes no options."
+    local n snap a; n="$(visiting_number)"
+    snap="$(cat "$STATE/current-snapshot" 2>/dev/null || echo unknown)"
+    if (( ! n )); then
+        say "You're on your normal system. To go back to an older version:"
+        say ""
+        say "  1. Restart, and open Snapshots in the boot menu."
+        say "  2. Pick the one you want, such as \"Before update to $snap\"."
+        say "  3. Check that everything works. This is only a visit: a restart undoes it."
+        say "  4. To keep it for good, run '$SELF restore' there."
+        say ""
+        say "Nothing was changed."
+        return 0
+    fi
+    have limine-snapper-restore || die "the restore tool is missing (package limine-snapper-sync)."
+    say "You're visiting restore point number $n (ApastronOS $snap)."
+    say ""
+    say "This makes it your normal system again:"
+    say "  - The system, its settings and installed apps go back to that point."
+    say "  - Your personal files and Steam games in your home folder aren't touched."
+    say "  - The system you're leaving is kept as a restore point, in case you change your mind."
+    say ""
+    ask "Go back to this version for good?" || { say "Nothing changed. Restart to return to your normal system."; return 0; }
+    if [[ $EUID -ne 0 ]]; then
+        say "This needs administrator rights, so you may be asked for your password."
+        sudo -v || die "no administrator rights. Nothing was changed."
+    fi
+    say "Restoring. This can take a minute. Don't turn off the PC."
+    local driver="${RESTORE_DRIVER:-/usr/lib/apastron/restore-driver}" as_root=()
+    [[ $EUID -eq 0 ]] || as_root=(sudo)
+    "${as_root[@]}" "$driver" "$n" "System before going back to $snap" \
+        || die "the restore didn't finish; the reason is above. You can restart to return to your normal system."
+    ok "Done. ApastronOS $snap is your normal system again from the next start."
+    say "The one you left is in the boot menu under Snapshots: \"System before going back to $snap\"."
+    read -rp "Restart now? [Y/n] " a || a=n
+    [[ -z "$a" || "$a" =~ ^[Yy] ]] && systemctl reboot
+    return 0
+}
+
 # ------------------------------------------------------------------ status
 gpu_lines() { have lspci && lspci -k 2>/dev/null | awk '
     /VGA compatible|3D controller|Display controller/ { if (g) print g " (no driver)"; sub(/^[^ ]+ [^:]*: /,""); sub(/ \(rev .*/,""); g=$0; next }
@@ -123,11 +169,15 @@ cmd_status() {
     local snap channel="unknown" rc fails fs line avail
     snap="$(cat "$STATE/current-snapshot" 2>/dev/null || echo unknown)"
     [[ -r /etc/apastron/apastron.conf ]] && channel="$(sed -n 's/^CHANNEL=//p' /etc/apastron/apastron.conf | tr -d '"')"
+    local visiting; visiting="$(visiting_number)"
     say "${P}ApastronOS${N}"
+    (( visiting )) && row "Restore point" "${T}you're visiting number $visiting${N}"
     row "Snapshot" "$snap ($channel channel)"
-    rc=0; timeout 25 apastron-update --check >/dev/null 2>&1 || rc=$?
+    rc=0
+    if (( visiting )); then rc=99; else timeout 25 apastron-update --check >/dev/null 2>&1 || rc=$?; fi
     case $rc in
         0)  row "Updates" "up to date" ;;
+        99) row "Updates" "restart normally to update" ;;
         3)  row "Updates" "nothing released on the $channel channel yet" ;;
         10) row "Updates" "${T}update available${N}: run $SELF update" ;;
         *)  row "Updates" "couldn't check (offline?)" ;;
@@ -138,14 +188,20 @@ cmd_status() {
     [[ -r /sys/module/nvidia/version ]] && row "Nvidia driver" "$(cat /sys/module/nvidia/version)"
     [[ $EUID -ne 0 ]] && row "Colors" "$(scheme_name "$(current_scheme)")"
     fs="$(findmnt -no FSTYPE / 2>/dev/null || echo unknown)"
-    if [[ "$fs" == btrfs ]]; then row "Restore points" "on (choose one from the boot menu's Snapshots list)"
+    if (( visiting )); then :
+    elif [[ "$fs" == btrfs ]]; then row "Restore points" "on (choose one from the boot menu's Snapshots list)"
     else row "Restore points" "off (this drive uses $fs, not Btrfs)"; fi
     if [[ "$(systemctl is-active ufw.service 2>/dev/null)" == active ]] && grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then row "Firewall" "on"
     else row "Firewall" "${Y}off${N}"; fi
     avail="$(df -h --output=avail / 2>/dev/null | tail -n1 | tr -d ' ')"; row "Free space" "${avail:-unknown}"
-    fails="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd' ' || true)"
+    # systemd-remount-fs can't work on a restore point's temporary drive: not a fault.
+    fails="$(systemctl --failed --no-legend --plain 2>/dev/null | awk -v v="$visiting" '!(v && $1 == "systemd-remount-fs.service") {print $1}' | paste -sd' ' || true)"
     row "Services" "$([[ -n "$fails" ]] && echo "${Y}failed:${N} $fails" || echo "all running normally")"
     [[ -s "$STATE/unsafe-reboot" ]] && note "No Nvidia module for: $(tr '\n' ' ' < "$STATE/unsafe-reboot")Pick a different kernel in the boot menu."
+    if (( visiting )); then
+        note "This is a temporary visit: system changes made here are gone after a restart."
+        note "To go back to normal, restart. To keep this version for good, run: $SELF restore"
+    fi
     [[ -d "/usr/lib/modules/$(uname -r)" ]] || note "The kernel was updated. Restart to finish."
     return 0
 }
@@ -194,6 +250,7 @@ cmd="${1:-help}"; [[ $# -gt 0 ]] && shift
 case "$cmd" in
     status)             cmd_status ;;
     update)             cmd_update "$@" ;;
+    restore|rollback)   cmd_restore "$@" ;;
     theme|themes)       cmd_theme "$@" ;;
     fix-desktop-layout) cmd_layout "$@" ;;
     report)             cmd_report ;;

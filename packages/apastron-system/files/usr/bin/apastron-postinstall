@@ -170,6 +170,7 @@ fi
 
 # 7. Snapshots + rollback (safeguard 4) -------------------------------------------
 log "configuring snapper"
+/usr/lib/apastron/snapshot-menu-config || log "could not set the restore point names"
 apastron-setup-snapper || log "snapper setup failed (system will still boot)"
 
 # Boot menu look, and the regular kernel selected by default. Done last, once

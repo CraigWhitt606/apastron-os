@@ -26,7 +26,7 @@ chmod 750 /.snapshots
 chown :wheel /.snapshots
 
 if ! "${SNAPPER[@]}" -c root list --columns description 2>/dev/null | grep -q 'Fresh install'; then
-    "${SNAPPER[@]}" -c root create --userdata important=yes -d "Fresh install"
+    "${SNAPPER[@]}" -c root create --cleanup-algorithm number --userdata important=yes -d "Fresh install"
 fi
 
 # The boot-menu service only reacts to snapshots made while it runs, so it never

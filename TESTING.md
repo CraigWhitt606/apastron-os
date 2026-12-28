@@ -23,6 +23,9 @@ qemu-system-x86_64 -enable-kvm -m 8G -smp 4 -cpu host \
 - [ ] `sudo ufw status` says **active** and lists the Steam rules; Firefox and Steam still get online
 - [ ] A movie or cutscene plays in a non-Steam Windows game (Lutris or Heroic)
 - [ ] Boot the LTS kernel entry, then boot a snapshot entry. Both reach the desktop.
+- [ ] Boot menu snapshots show what they are for, and an update adds only one ("Before update to ...")
+- [ ] In a booted snapshot, `apastron status` says it is a visit, and `apastron update` refuses
+- [ ] In a booted snapshot, `apastron restore` works: after a normal start it is the old version, and `apastron update` still works
 
 ## 2. Hardware matrix (every snapshot that changes the kernel, Nvidia, Mesa or Plasma)
 

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# How restore points look in the Limine boot menu. Adds settings that aren't in
+# /etc/default/limine yet; anything already set there is left alone.
+# Run at install (apastron-postinstall) and after apastron-system is upgraded.
+set -euo pipefail
+conf="${LIMINE_DEFAULTS:-/etc/default/limine}"
+[[ -f "$conf" ]] || exit 0
+add() { # key value explanation
+    grep -qE "^[[:space:]]*$1[[:space:]]*=" "$conf" && return 0
+    [[ -z "$(tail -c1 "$conf")" ]] || echo >> "$conf"
+    printf '# %s\n%s=%s\n' "$3" "$1" "$2" >> "$conf"
+}
+add SNAPSHOT_FORMAT_CHOICE 8 "Show the date and what each restore point is for"
+add EXCLUDE_SNAPSHOT_TYPES '"post"' "\"After\" snapshots match the running system, so they would only fill up the menu"

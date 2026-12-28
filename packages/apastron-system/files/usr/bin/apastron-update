@@ -24,6 +24,9 @@ CURRENT="$(cat "$CURRENT_FILE" 2>/dev/null || echo 0)"
 
 msg()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m:: WARNING:\033[0m %s\n' "$*"; }
+# Started from a restore point in the boot menu? Then / is temporary, but /boot
+# isn't: an update would leave the real system without a matching kernel.
+in_restore_point() { [[ "$(cat "${CMDLINE:-/proc/cmdline}")" =~ rootflags=[^[:space:]]*subvol=[^[:space:]]*/[0-9]+/snapshot ]]; }
 die()  { printf '\033[1;31m:: ERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 ASSUME_YES=0; ACTION=update
@@ -49,6 +52,10 @@ fetch_channel() {
     [[ "$code" == 200 ]] || return 1
     printf '%s\n' "${out%$'\n'*}"
 }
+
+if [[ "$ACTION" == update || "$ACTION" == channel ]] && in_restore_point; then
+    die "you started an older restore point, which is only temporary. Restart normally first, then update."
+fi
 
 case "$ACTION" in
 status)
@@ -119,10 +126,15 @@ if (( ! ASSUME_YES )); then
     [[ -z "$ans" || "$ans" =~ ^[Yy] ]] || exit 0
 fi
 
-# Safety snapshot before anything changes (snap-pac adds pre/post ones too).
+# Restore point before anything changes. If this fails, snap-pac still makes its own.
 if command -v snapper >/dev/null && snapper list-configs 2>/dev/null | grep -q '^root'; then
-    snapper -c root create --userdata important=yes -d "Before apastron-update $CURRENT -> $NEW" \
-        && msg "Btrfs snapshot taken (bootable from the Limine menu if anything goes wrong)."
+    # Kept by the "number" cleanup: the newest few, so they don't fill the drive.
+    if snapper -c root create --cleanup-algorithm number --userdata important=yes -d "Before update to $NEW"; then
+        msg "Restore point made: \"Before update to $NEW\" (under Snapshots in the boot menu)."
+        # One per update is enough. Otherwise snap-pac adds a pair for every
+        # pacman step below and pushes older ones out of the menu.
+        export SNAP_PAC_SKIP=y
+    fi
 fi
 
 # Point pacman at the new snapshot. Keep the old mirrorlists to restore on failure.

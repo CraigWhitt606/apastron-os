@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Runs limine-snapper-restore and answers its questions.
+
+  restore-driver <restore point number> <name for the backup>
+
+'apastron restore' has already explained everything and asked. This only answers
+the questions it knows, and only if the tool names the same restore point.
+Anything unexpected is cancelled. Exit: 0 restored, 1 not restored.
+"""
+import os, pty, re, select, signal, sys, time
+
+number, backup = sys.argv[1], sys.argv[2]
+tool = os.environ.get("RESTORE_TOOL", "limine-snapper-restore")
+TIMEOUT = 600                       # seconds without any output
+UNKNOWN_QUESTION = 45               # seconds it may sit at a question we don't know
+
+pid, fd = pty.fork()
+if pid == 0:
+    os.environ.update(LC_ALL="C", TERM="dumb")
+    os.environ.pop("LANGUAGE", None)
+    os.execvp(tool, [tool])
+
+text, new, restored, problem, asked = "", "", False, "", set()
+
+
+def send(line):
+    global new
+    new = ""
+    os.write(fd, (line + "\n").encode())
+
+
+last = time.time()
+while True:
+    ready, _, _ = select.select([fd], [], [], 1)
+    if ready:
+        try:
+            data = os.read(fd, 4096)
+        except OSError:             # the tool ended
+            break
+        if not data:
+            break
+        part = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", data.decode(errors="replace")).replace("\r", "")
+        text += part
+        new += part
+        last = time.time()
+    elif time.time() - last > UNKNOWN_QUESTION and re.search(r"[:?\]]$", new.rstrip()):
+        problem = "the restore tool asked something unexpected"
+        os.kill(pid, signal.SIGTERM)
+        break
+    elif time.time() - last > TIMEOUT:
+        problem = "the restore tool stopped responding"
+        os.kill(pid, signal.SIGTERM)
+        break
+    tail = new.rstrip()
+    if tail.endswith("[r/l/c]:") and "choice" not in asked:
+        asked.add("choice")
+        m = re.search(r"Snapshot ID\s*:\s*(\d+)", text)
+        q = re.search(r"Restore snapshot (\d+)", text)
+        if m and q and m[1] == q[1] == number:
+            send("r")
+        else:
+            problem = f"the restore tool chose another restore point than number {number}"
+            send("c")
+    elif tail.endswith(("[r/l/c]:", "[s/r/c]:")):
+        problem = problem or "the restore tool found a problem with this restore point"
+        if "cancel" in asked:
+            os.kill(pid, signal.SIGTERM)
+            break
+        asked.add("cancel")
+        send("c")
+    elif re.search(r"Description for backup subvolume .*:$", tail) and "name" not in asked:
+        asked.add("name")
+        send(backup)
+    elif re.search(r"Reboot now\? \[Y/n\]:$", tail):
+        restored = True
+        send("n")                   # 'apastron restore' asks this itself
+    elif re.search(r"Close the terminal when ready\? \[y/N\]:$", tail):
+        problem = problem or "the restore failed"
+        send("y")                   # only asked after an error
+    elif tail.endswith("Press Enter to exit:"):
+        restored = restored or "Restore complete" in new
+        send("")
+
+_, status = os.waitpid(pid, 0)
+if restored:
+    sys.exit(0)
+print("\n".join(l for l in text.splitlines()
+                if l.strip() and not re.match(r"Choice |Description for backup|Close the terminal", l))[-3000:], file=sys.stderr)
+print(problem or "the restore tool ended without restoring anything", file=sys.stderr)
+sys.exit(1)

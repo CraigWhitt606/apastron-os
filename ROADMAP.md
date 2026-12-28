@@ -176,13 +176,19 @@ Already in place: Steam's Proton, ProtonPlus (Proton-GE), Wine, Winetricks,
       ![Updates](docs/design/welcome/4-updates.png)
 - [x] **Snapshots you can start from the boot menu.** The first one is made at
       install, and they start to a working desktop. Confirmed in the VM.
-- [ ] **Clearer snapshot names in the boot menu,** such as "Fresh install" or
-      "Before update", instead of only a number and date.
-- [ ] **Make "keep this snapshot" easy.** Starting an older snapshot from the
-      boot menu is temporary: system changes made in it are lost at restart, and
-      the normal entry still starts the newer system. Check in the VM what
-      limine-snapper-sync offers for restoring one for good, then make it a
-      clear choice (also as an `apastron` recipe).
+- [x] **Clearer snapshot names in the boot menu,** such as "Fresh install" or
+      "Before update to 20261228", next to the date. An update now makes one
+      restore point instead of five, so older ones stay in the menu longer, and
+      updating from inside a restore point is blocked. Still to confirm in the VM.
+- [x] **Make "keep this snapshot" easy.** Starting an older snapshot from the
+      boot menu is only a visit. `apastron restore` makes it the normal system
+      again: it explains what happens, keeps the system being left as a restore
+      point, and stops if anything is unexpected. Tested against the real
+      limine-snapper-sync on a Btrfs test disk; its own popup was confirmed in
+      the VM. Still to confirm in the VM: the command itself.
+      - [ ] Have the "Restore this snapshot now!" popup open `apastron restore`
+      - [ ] Clean up old "System before going back" restore points, which are
+            kept until deleted by hand
 - [x] **Command helper** (idea from Bazzite's `ujust`): the `apastron` command,
       with `status`, `update`, `theme`, `fix-desktop-layout` (with `--undo`)
       and `report`. Each recipe says what it will do, asks first, backs up what

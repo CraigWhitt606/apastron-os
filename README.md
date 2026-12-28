@@ -114,6 +114,7 @@ GitHub switches off scheduled jobs after 60 days without a commit. If that happe
 apastron status                 # version, updates, kernel, graphics, health
 apastron update                 # install the newest tested update
 apastron theme                  # switch between Nebula Deep, Soft and Dusk
+apastron restore                # run inside a boot-menu snapshot to go back to it for good
 apastron fix-desktop-layout     # default panel and desktop back (--undo to revert)
 apastron report                 # collect logs into one file for troubleshooting
 ```
