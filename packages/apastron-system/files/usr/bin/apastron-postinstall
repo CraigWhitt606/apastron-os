@@ -103,6 +103,8 @@ TARGET_OS_NAME="$DISTRO_NAME"
 ESP_PATH="/boot"
 KERNEL_CMDLINE[default]="$(cat /etc/kernel/cmdline)"
 MAX_SNAPSHOT_ENTRIES=8
+# Keep the fallback copy of the boot menu up to date too.
+ENABLE_LIMINE_FALLBACK=yes
 # Regular kernel first (selected by default), LTS rescue kernel second.
 BOOT_ORDER="*, *lts, *fallback, Snapshots"
 EOF
@@ -118,17 +120,31 @@ if compgen -G "/opt/apastron/offline/*.pkg.tar.zst" >/dev/null; then
         || log "could not install Limine helpers (fallback config will be used)"
     rm -rf /opt/apastron/offline
 fi
-mkdir -p /boot/EFI/limine /boot/EFI/BOOT
-cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
 # Fallback path, for firmware that forgets custom boot entries.
+mkdir -p /boot/EFI/limine /boot/EFI/BOOT
 cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
 
+# One entry in the PC's own boot menu, called ApastronOS. The Limine helper made
+# one called "Limine" for its copy; replace it with ours for the same file, which
+# the helper keeps up to date (and it won't add its own again).
+loader=EFI/limine/limine_x64.efi
+if [[ ! -f "/boot/$loader" ]]; then
+    loader=EFI/limine/BOOTX64.EFI
+    cp /usr/share/limine/BOOTX64.EFI "/boot/$loader"
+fi
 esp_src="$(findmnt -no SOURCE /boot)"
+esp_uuid="$(findmnt -no PARTUUID /boot)"
 esp_disk="/dev/$(lsblk -no PKNAME "$esp_src" | head -n1)"
 esp_part="$(cat "/sys/class/block/$(basename "$esp_src")/partition")"
-efibootmgr --create --disk "$esp_disk" --part "$esp_part" \
-    --label "$DISTRO_NAME" --loader '\EFI\limine\BOOTX64.EFI' >/dev/null \
-    || log "could not create EFI boot entry (fallback path still works)"
+if efibootmgr --create --disk "$esp_disk" --part "$esp_part" \
+    --label "$DISTRO_NAME" --loader "\\${loader//\//\\}" >/dev/null; then
+    # Only entries named exactly "Limine" that point at the partition we just made.
+    [[ -n "$esp_uuid" ]] && efibootmgr | grep -Fi "$esp_uuid" \
+        | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? Limine\t.*/\1/p' \
+        | while read -r n; do efibootmgr --bootnum "$n" --delete-bootnum >/dev/null; done
+else
+    log "could not create EFI boot entry (fallback path still works)"
+fi
 
 # Booting a snapshot from the Limine menu mounts it read-only, and the login
 # screen can't start on a read-only system. limine-mkinitcpio-hook ships an

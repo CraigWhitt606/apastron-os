@@ -119,6 +119,12 @@ done
 # Prebuilt installer packages go stale when Arch updates the libraries they
 # link to. Building Calamares here, in a clean root made only from this
 # snapshot's packages, means it always matches the live system it runs in.
+log "Checking the installer settings against the installer's own rules"
+cal_ver="$(bash -c 'source "$1"; echo "$pkgver"' _ "$REPO_ROOT/installer/calamares/PKGBUILD")"
+with_retries git clone -q --depth 1 -b "v$cal_ver" https://github.com/calamares/calamares.git "$WORK/calamares-rules" \
+    || die "could not download the installer's rules"
+python3 "$REPO_ROOT/ci/check-installer-config.py" "$WORK/calamares-rules" || die "fix the installer settings listed above"
+
 log "Building the Calamares installer against snapshot $SNAPSHOT_ID"
 CH="$WORK/installer-root"; LOCAL="$WORK/installer-repo"
 mkdir -p "$CH" "$LOCAL"
@@ -173,6 +179,10 @@ main_entry="$(compgen -G "$entries/*linux*.conf" | head -n1 || true)"
 sed -i -e "s/^title.*/title    $DISTRO_NAME live ($SNAPSHOT_ID)/" \
        -e 's/vmlinuz-linux\b/vmlinuz-linux-cachyos/g' \
        -e 's/initramfs-linux\.img/initramfs-linux-cachyos.img/g' "$main_entry"
+# Room for changes in the live session. The default, 256 MB, is nearly used up
+# after a few minutes of Firefox. It only takes memory that is really used.
+sed -i '/^options/ s/$/ cow_spacesize=2G/' "$main_entry"
+grep -q '^options.*cow_spacesize=2G' "$main_entry" || die "no options line in the live boot entry"
 safe_entry="$entries/03-$DISTRO_ID-safe-graphics.conf"
 sed -e "s/^title.*/title    $DISTRO_NAME live, safe graphics (nomodeset)/" \
     -e '/^options/ s/$/ nomodeset/' "$main_entry" > "$safe_entry"

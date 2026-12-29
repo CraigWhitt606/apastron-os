@@ -26,6 +26,8 @@ qemu-system-x86_64 -enable-kvm -m 8G -smp 4 -cpu host \
 - [ ] Boot menu snapshots show what they are for, and an update adds only one ("Before update to ...")
 - [ ] In a booted snapshot, `apastron status` says it is a visit, and `apastron update` refuses
 - [ ] In a booted snapshot, `apastron restore` works: after a normal start it is the old version, and `apastron update` still works
+- [ ] Install from a real USB stick, not only a virtual DVD: on PCs with enough memory the live system runs from RAM
+- [ ] Install to a real SSD, or tick "Solid-state Drive" on the VirtualBox disk: the installer has steps only for SSDs
 
 ## 2. Hardware matrix (every snapshot that changes the kernel, Nvidia, Mesa or Plasma)
 

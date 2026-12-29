@@ -33,5 +33,6 @@ for net in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do steam_rules "$net"; done
 steam_rules fe80::/10 2>/dev/null || log "IPv6 is off, so its Steam rules were skipped"
 ufw --force enable >/dev/null
 ufw status | grep -q '^Status: active' || { log "couldn't turn the firewall on; trying again next start" >&2; exit 1; }
-systemctl enable ufw.service >/dev/null 2>&1 || true
+# Also mark the service as running, or "apastron status" says off until a restart.
+systemctl enable --now ufw.service >/dev/null 2>&1 || true
 done_ "on: incoming blocked, outgoing allowed"

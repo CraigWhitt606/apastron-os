@@ -11,6 +11,16 @@ fi
 echo 'liveuser ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/liveuser
 chmod 440 /etc/sudoers.d/liveuser
 
+# Started from USB on a PC with enough memory, the live system copies itself to
+# RAM and removes /run/archiso/bootmnt, where the installer reads the system image
+# (see unpackfs.conf). Point the old place at the copy. Never happens in
+# VirtualBox, because a virtual DVD isn't copied.
+img=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs
+if [[ ! -e "$img" && -f /run/archiso/copytoram/airootfs.sfs ]]; then
+    mkdir -p "${img%/*}"
+    ln -sfn /run/archiso/copytoram/airootfs.sfs "$img"
+fi
+
 desk=/home/liveuser/Desktop
 mkdir -p "$desk"
 cat > "$desk/install-apastron.desktop" <<'DESK'

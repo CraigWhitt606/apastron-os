@@ -11,4 +11,5 @@ add() { # key value explanation
     printf '# %s\n%s=%s\n' "$3" "$1" "$2" >> "$conf"
 }
 add SNAPSHOT_FORMAT_CHOICE 8 "Show the date and what each restore point is for"
+add ENABLE_LIMINE_FALLBACK yes "Keep the fallback copy of the boot menu up to date too"
 add EXCLUDE_SNAPSHOT_TYPES '"post"' "\"After\" snapshots match the running system, so they would only fill up the menu"

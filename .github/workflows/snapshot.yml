@@ -111,7 +111,7 @@ jobs:
           docker run --rm --privileged \
             -e GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
             -v "$PWD:/src" -w /src archlinux:latest bash -c '
-              pacman -Syu --noconfirm --needed archiso git jq curl &&
+              pacman -Syu --noconfirm --needed archiso git jq curl python python-yaml python-jsonschema &&
               bash ci/build-iso.sh "${{ needs.snapshot.outputs.snapshot_id }}"'
       - name: Attach ISO to the snapshot release
         env:

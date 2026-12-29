@@ -39,6 +39,14 @@ prepare() {
     local fst="$_upstream/src/modules/fstab/main.py"
     sed -i 's/if (partition\["fs"\] == "btrfs"/if (partition["fs"].lower() == "btrfs"/' "$fst"
     grep -q 'if (partition\["fs"\].lower() == "btrfs"' "$fst" || { echo "fstab Btrfs patch did not apply"; return 1; }
+
+    # Partition names on the summary page are painted black, whatever the colors:
+    # unreadable on our dark theme. Use the theme's text color.
+    local lbl="$_upstream/src/modules/partition/gui/PartitionLabelsView.cpp"
+    sed -i -e 's/setPen( Qt::black )/setPen( QPalette().windowText().color() )/' \
+           -e 's/^#include <QPainter>$/#include <QPainter>\n#include <QPalette>/' "$lbl"
+    [[ "$(grep -c 'setPen( QPalette().windowText().color() )' "$lbl")" == 2 ]] && grep -q '^#include <QPalette>' "$lbl" \
+        || { echo "partition label patch did not apply"; return 1; }
 }
 
 build() {
