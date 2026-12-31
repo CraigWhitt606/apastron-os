@@ -18,7 +18,6 @@
 source "$(dirname "$0")/lib.sh"
 
 SNAPSHOT_ID="${SNAPSHOT_ID:-$(date -u +%Y%m%d)}"
-ARCH_DATE="$(date -u -d "-${ARCH_SNAPSHOT_LAG_DAYS} days" +%F)"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 WORK="$(mktemp -d /tmp/snapshot.XXXXXX)"
 chmod 755 "$WORK"   # mktemp makes it root-only; the package builder user must get in
@@ -27,12 +26,22 @@ SIGNED="unsigned"; [[ -n "${GPG_KEY_ID:-}" ]] && SIGNED="signed"
 [[ $EUID -eq 0 ]] || die "run as root (inside the build container)"
 [[ "$SNAPSHOT_ID" =~ ^[0-9]{8}$ ]] || die "SNAPSHOT_ID must be YYYYMMDD"
 
+# --- 1. Pick an Arch archive day that is complete ------------------------
+# The archive is sometimes late with a day. Then use the day before it (up to
+# 3 days further back) instead of stopping.
+for back in 0 1 2 3; do
+    ARCH_DATE="$(date -u -d "-$((ARCH_SNAPSHOT_LAG_DAYS + back)) days" +%F)"
+    if arch_day_exists "$ARCH_DATE"; then break; fi
+    warn "the Arch archive has nothing for $ARCH_DATE yet, trying the day before"
+    ARCH_DATE=""
+done
+[[ -n "$ARCH_DATE" ]] || die "the Arch archive has none of the last few days. Re-run the job later."
+# Never go back past what testing already has: updating would downgrade packages.
+prev_date="$(previous_arch_date)" || die "could not check which Arch day the testing channel uses. Re-run the job later."
+[[ -z "$prev_date" || ! "$ARCH_DATE" < "$prev_date" ]] \
+    || die "the newest Arch day available ($ARCH_DATE) is older than the one testing already uses ($prev_date). Re-run the job later."
 log "Snapshot $SNAPSHOT_ID  (Arch archive date $ARCH_DATE, $SIGNED)"
 rm -rf "$OUT_DIR"; mkdir -p "$OUT_DIR/repo"
-
-# --- 1. Arch archive day must exist --------------------------------------
-curl -fsI "$ARCH_ARCHIVE_URL/${ARCH_DATE//-//}/core/os/x86_64/core.db" >/dev/null \
-    || die "Arch archive has no snapshot for $ARCH_DATE yet"
 
 # --- 2. Build our own packages ---------------------------------------------
 log "Building own packages"

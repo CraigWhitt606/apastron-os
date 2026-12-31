@@ -58,6 +58,39 @@ arch_archive_url() {
     printf '%s/%s/$repo/os/$arch' "$ARCH_ARCHIVE_URL" "${date//-//}"
 }
 
+# HTTP status of a URL (000 if the server didn't answer).
+http_status() { curl -sIL --connect-timeout 20 -m 60 -o /dev/null -w '%{http_code}' "$1" || true; }
+
+# Does the Arch archive have this day, with all three repos? Only a real "not
+# found" counts as no. If the server is slow or down, wait and ask again.
+arch_day_exists() {
+    local repo status attempt
+    for repo in core extra multilib; do
+        for attempt in 1 2 3 4; do
+            status="$(http_status "$ARCH_ARCHIVE_URL/${1//-//}/$repo/os/x86_64/$repo.db")"
+            case "$status" in
+                200) break ;;
+                404) return 1 ;;
+            esac
+            (( attempt < 4 )) || die "the Arch archive isn't answering properly (status $status). It is slow or down: re-run the job later."
+            warn "the Arch archive isn't answering properly (status $status, attempt $attempt of 4). Retrying in 90 seconds"
+            sleep 90
+        done
+    done
+}
+
+# The Arch day the testing channel uses now. Prints nothing if there is no
+# testing release yet; fails if that can't be checked.
+previous_arch_date() {
+    local url="https://github.com/${GITHUB_REPOSITORY:-}/releases/download/channels/testing.json" json
+    [[ -n "${GITHUB_REPOSITORY:-}" ]] || return 0
+    if json="$(curl -fsSL --retry 4 --retry-all-errors "$url" 2>/dev/null)"; then
+        jq -er .arch_date <<<"$json"
+    else
+        [[ "$(http_status "$url")" == 404 ]]
+    fi
+}
+
 # Write the two mirrorlist files that pin a system to one snapshot.
 #   $1 directory to write into
 #   $2 URL of our repo for this snapshot (https:// or file://)
